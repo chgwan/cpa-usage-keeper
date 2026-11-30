@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -12,6 +12,7 @@ export const QUOTA_WINDOWS: readonly ApiKeyLimitWindow[] = ['daily', 'weekly', '
 const ENFORCEMENT_LOG_FETCH_LIMIT = 50;
 // 临时调整徽章用真正的减号（U+2212），而不是连字符。
 const MINUS_SIGN = '−';
+const formatQuotaUsd = (value: number) => `$${value.toFixed(4)}`;
 
 export interface QuotaResetRequest {
   allKeys: boolean;
@@ -722,48 +723,302 @@ export function ApiKeyQuotaSettingsModal({
 }
 
 export interface ApiKeyQuotaSectionProps {
-  /** 固定管理的单个 key：面板不提供多选器，永远只针对它。 */
+  /** 固定管理的单个 key：直接展示日/周/月三个周期的当前限额与行内操作。 */
   item: CpaApiKeySettingsItem;
-  onSubmit: (request: QuotaPolicyUpdateRequest) => Promise<boolean>;
-  onAdjust: (request: QuotaAdjustmentRequest) => Promise<QuotaAdjustmentResult | null>;
-  onClearAdjustments: (request: { apiKeyIds: string[]; windows: ApiKeyLimitWindow[] }) => Promise<boolean>;
-  initialMode?: QuotaDialogMode;
+  onSubmit?: (request: QuotaPolicyUpdateRequest) => Promise<boolean>;
+  onAdjust?: (request: QuotaAdjustmentRequest) => Promise<QuotaAdjustmentResult | null>;
+  onClearAdjustments?: (request: { apiKeyIds: string[]; windows: ApiKeyLimitWindow[] }) => Promise<boolean>;
+  onResetQuotas?: (request: QuotaResetRequest) => Promise<boolean>;
 }
 
-// 单 key 管理面板内嵌的配额表单：复用与弹窗版完全相同的状态 hook 与字段 JSX，
-// 只是不再包一层 Modal（per-key 面板本身已经是一个 Modal，避免 Modal 套 Modal），
-// 操作按钮改成内嵌在内容区而不是弹窗底部的 footer。
-export function ApiKeyQuotaSection({ item, onSubmit, onAdjust, onClearAdjustments, initialMode }: ApiKeyQuotaSectionProps) {
+function initialWindowValues(item: CpaApiKeySettingsItem): Record<ApiKeyLimitWindow, string> {
+  const result: Record<ApiKeyLimitWindow, string> = { daily: '', weekly: '', monthly: '' };
+  for (const window of QUOTA_WINDOWS) {
+    const limit = item.policy?.limits?.find((entry) => entry.window === window);
+    if (limit) {
+      // 预填使用常规限额（baseValue），绝不把临时调整后的生效值焊死进常规限额。
+      result[window] = String(limit.baseValue ?? limit.value);
+    }
+  }
+  return result;
+}
+
+// 单 key 管理面板内嵌的直出式限额编辑器：不套用批量弹窗的周期复选框与模式切换，
+// 打开即展示日/周/月三个周期的当前用量、常规限额输入与行内临时调整 / 清零操作。
+export function ApiKeyQuotaSection({ item, onSubmit, onAdjust, onClearAdjustments, onResetQuotas }: ApiKeyQuotaSectionProps) {
   const { t } = useTranslation();
-  const apiKeys = useMemo(() => [item], [item]);
-  const form = useApiKeyQuotaForm({
-    apiKeys,
-    onSubmit,
-    onAdjust,
-    onClearAdjustments,
-    initialSelectedIds: apiKeys.map((entry) => entry.id),
-    initialMode,
-  });
+  const baseValues = useMemo(() => initialWindowValues(item), [item]);
+  const [values, setValues] = useState<Record<ApiKeyLimitWindow, string>>(baseValues);
+  const [dirtyWindows, setDirtyWindows] = useState<Set<ApiKeyLimitWindow>>(() => new Set());
+  const [adjustingWindow, setAdjustingWindow] = useState<ApiKeyLimitWindow | null>(null);
+  const [adjustmentAmount, setAdjustmentAmount] = useState('');
+  const [valueError, setValueError] = useState(false);
+  const [adjustmentError, setAdjustmentError] = useState(false);
+  const [pending, setPending] = useState(false);
+  const prevItemIdRef = useRef(item.id);
+
+  useEffect(() => {
+    if (prevItemIdRef.current !== item.id) {
+      prevItemIdRef.current = item.id;
+      setValues(baseValues);
+      setDirtyWindows(new Set());
+      setAdjustingWindow(null);
+      setAdjustmentAmount('');
+      setValueError(false);
+      setAdjustmentError(false);
+      return;
+    }
+    setValues((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const window of QUOTA_WINDOWS) {
+        // 后台刷新列表时保留用户正在编辑但尚未保存的输入，避免打断输入。
+        if (!dirtyWindows.has(window) && current[window] !== baseValues[window]) {
+          next[window] = baseValues[window];
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [baseValues, dirtyWindows, item.id]);
+
+  useEffect(() => {
+    if (adjustingWindow && !item.policy?.limits?.some((entry) => entry.window === adjustingWindow)) {
+      setAdjustingWindow(null);
+      setAdjustmentAmount('');
+      setAdjustmentError(false);
+    }
+  }, [adjustingWindow, item.policy?.limits]);
+
+  const handleSaveLimits = useCallback(async () => {
+    if (!onSubmit) return;
+    const built = buildQuotaPolicyUpdateRequest([item.id], QUOTA_WINDOWS, values);
+    if (built.error === 'value' || !built.request) {
+      setValueError(true);
+      return;
+    }
+    setValueError(false);
+    setPending(true);
+    try {
+      if (await onSubmit(built.request)) {
+        setDirtyWindows(new Set());
+      }
+    } finally {
+      setPending(false);
+    }
+  }, [item.id, onSubmit, values]);
+
+  const handleApplyWindowAdjustment = useCallback(async (window: ApiKeyLimitWindow) => {
+    if (!onAdjust) return;
+    const built = buildQuotaAdjustmentRequest([item.id], [window], adjustmentAmount);
+    if (built.error || !built.request) {
+      setAdjustmentError(true);
+      return;
+    }
+    setAdjustmentError(false);
+    setPending(true);
+    try {
+      const result = await onAdjust(built.request);
+      if (result && result.skipped.length === 0) {
+        setAdjustingWindow(null);
+        setAdjustmentAmount('');
+      }
+    } finally {
+      setPending(false);
+    }
+  }, [adjustmentAmount, item.id, onAdjust]);
+
+  const handleClearWindowAdjustment = useCallback(async (window: ApiKeyLimitWindow) => {
+    if (!onClearAdjustments) return;
+    setPending(true);
+    try {
+      if (await onClearAdjustments({ apiKeyIds: [item.id], windows: [window] }) && adjustingWindow === window) {
+        setAdjustingWindow(null);
+        setAdjustmentAmount('');
+        setAdjustmentError(false);
+      }
+    } finally {
+      setPending(false);
+    }
+  }, [adjustingWindow, item.id, onClearAdjustments]);
+
+  const handleResetWindow = useCallback(async (window: ApiKeyLimitWindow) => {
+    if (!onResetQuotas) return;
+    const built = buildSingleKeyQuotaResetRequest(item.id, [window]);
+    if (!built.request) return;
+    setPending(true);
+    try {
+      await onResetQuotas(built.request);
+    } finally {
+      setPending(false);
+    }
+  }, [item.id, onResetQuotas]);
 
   return (
     <div className={styles.apiKeyQuotaSectionStack}>
-      <ApiKeyQuotaFormFields apiKeys={apiKeys} hideKeyPicker form={form} />
-      <div className={styles.apiKeyManageActions}>
-        {form.mode === 'normal' ? (
-          <Button type="button" loading={form.pending} onClick={() => void form.handleSubmit()} data-api-key-quota-settings-submit>
-            {t('common.save')}
-          </Button>
-        ) : (
-          <>
-            <Button type="button" variant="secondary" loading={form.pending} onClick={() => void form.handleClearAdjustments()} data-api-key-quota-adjustment-clear>
-              {t('usage_stats.api_key_quota_adjustment_clear')}
-            </Button>
-            <Button type="button" loading={form.pending} onClick={() => void form.handleApplyAdjustment()} data-api-key-quota-adjustment-apply>
-              {t('usage_stats.api_key_quota_adjustment_apply')}
-            </Button>
-          </>
-        )}
+      {onSubmit && (
+        <p className={styles.apiKeyPolicyUsageHint}>{t('usage_stats.api_key_quota_settings_hint_single_key')}</p>
+      )}
+      <div className={styles.apiKeyQuotaRows}>
+        {QUOTA_WINDOWS.map((window) => {
+          const limit = item.policy?.limits?.find((entry) => entry.window === window);
+          const breached = Boolean(limit && limit.ratio >= 1);
+          const hasAdjustment = limit?.adjustmentUsd !== undefined;
+          const baseValue = limit ? limit.baseValue ?? limit.value : undefined;
+          const showAdjust = Boolean(onAdjust && limit !== undefined);
+          const showClear = Boolean(onClearAdjustments && hasAdjustment);
+          const showReset = Boolean(onResetQuotas && (limit !== undefined || !onSubmit));
+          const hasRowActions = showAdjust || showClear || showReset;
+
+          return (
+            <div key={window} className={styles.apiKeyQuotaRow} data-api-key-quota-row={window}>
+              <div className={styles.apiKeyQuotaRowHeader}>
+                <span className={styles.apiKeyQuotaRowWindow}>{t(`usage_stats.api_key_policy_window_${window}`)}</span>
+                <span
+                  className={`${styles.apiKeyQuotaRowStatus} ${breached ? styles.apiKeyQuotaRowStatusBreached : ''}`.trim()}
+                  data-api-key-quota-row-status={window}
+                >
+                  {limit ? (
+                    <>
+                      {`${formatQuotaUsd(limit.used)} / ${formatQuotaUsd(limit.value)} · ${Math.round(limit.ratio * 100)}%`}
+                      {hasAdjustment && (
+                        <span
+                          className={styles.apiKeyQuotaWindowAdjustment}
+                          title={t('usage_stats.api_key_quota_adjustment_title', { value: formatQuotaUsd(baseValue!) })}
+                          data-api-key-quota-current-adjustment={window}
+                        >
+                          {' · '}
+                          {t('usage_stats.api_key_quota_adjustment_badge', {
+                            amount: formatQuotaAdjustmentAmount(limit.adjustmentUsd as number),
+                          })}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    t('usage_stats.api_key_quota_no_limit_placeholder')
+                  )}
+                </span>
+              </div>
+              {(onSubmit || hasRowActions) && (
+                <div className={styles.apiKeyQuotaRowControls}>
+                  {onSubmit && (
+                    <div className={styles.apiKeyQuotaRowInput}>
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        min={0}
+                        placeholder={t('usage_stats.api_key_quota_no_limit_placeholder')}
+                        aria-label={`${t('usage_stats.api_key_policy_limit_cost')} · ${t(`usage_stats.api_key_policy_window_${window}`)}`}
+                        value={values[window]}
+                        className={`${styles.usagePillControl} ${styles.apiKeyPolicyInput}`.trim()}
+                        disabled={pending}
+                        onChange={(event) => {
+                          setValueError(false);
+                          setValues((current) => ({ ...current, [window]: event.target.value }));
+                          setDirtyWindows((current) => new Set(current).add(window));
+                        }}
+                        data-api-key-quota-value={window}
+                      />
+                    </div>
+                  )}
+                  {hasRowActions && (
+                    <div className={styles.apiKeyQuotaRowActions}>
+                      {showAdjust && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={pending}
+                          aria-expanded={adjustingWindow === window}
+                          onClick={() => {
+                            setAdjustmentError(false);
+                            setAdjustmentAmount('');
+                            setAdjustingWindow((current) => (current === window ? null : window));
+                          }}
+                          data-api-key-quota-row-adjust={window}
+                        >
+                          {adjustingWindow === window ? t('common.cancel') : t('usage_stats.api_key_quota_row_adjust')}
+                        </Button>
+                      )}
+                      {showClear && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={pending}
+                          onClick={() => void handleClearWindowAdjustment(window)}
+                          data-api-key-quota-row-clear={window}
+                        >
+                          {t('usage_stats.api_key_quota_row_clear_temp')}
+                        </Button>
+                      )}
+                      {showReset && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={pending}
+                          title={t('usage_stats.api_key_quota_reset_hint')}
+                          onClick={() => void handleResetWindow(window)}
+                          data-api-key-quota-row-reset={window}
+                        >
+                          {t('usage_stats.api_key_quota_reset_submit')}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              {adjustingWindow === window && (
+                <div className={styles.apiKeyQuotaRowAdjustBar} data-api-key-quota-row-adjust-bar={window}>
+                  <p className={styles.apiKeyPolicyUsageHint}>{t('usage_stats.api_key_quota_adjustment_hint_single_key')}</p>
+                  <div className={styles.apiKeyQuotaRowAdjustInputRow}>
+                    <Input
+                      inputMode="decimal"
+                      placeholder="+500"
+                      aria-label={t('usage_stats.api_key_quota_adjustment_amount_label')}
+                      value={adjustmentAmount}
+                      className={`${styles.usagePillControl} ${styles.apiKeyPolicyInput}`.trim()}
+                      disabled={pending}
+                      onChange={(event) => {
+                        setAdjustmentError(false);
+                        setAdjustmentAmount(event.target.value);
+                      }}
+                      data-api-key-quota-adjustment-amount
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      loading={pending}
+                      onClick={() => void handleApplyWindowAdjustment(window)}
+                      data-api-key-quota-adjustment-apply
+                    >
+                      {t('usage_stats.api_key_quota_adjustment_apply')}
+                    </Button>
+                  </div>
+                  {adjustmentError && (
+                    <p className={styles.apiKeyPolicyError}>{t('usage_stats.api_key_quota_adjustment_invalid_value')}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
+      {valueError && <p className={styles.apiKeyPolicyError}>{t('usage_stats.api_key_policy_invalid_value')}</p>}
+      {onSubmit && (
+        <>
+          <div className={styles.apiKeyManageActions}>
+            <Button type="button" loading={pending} onClick={() => void handleSaveLimits()} data-api-key-quota-settings-submit>
+              {t('common.save')}
+            </Button>
+          </div>
+          <p className={styles.apiKeyPolicyUsageHint}>{t('usage_stats.api_key_policy_window_hint')}</p>
+          <p className={styles.apiKeyPolicyUsageHint}>{t('usage_stats.api_key_policy_cost_requires_pricing')}</p>
+        </>
+      )}
+      <SingleKeyEnforcementLogs apiKeyId={item.id} />
     </div>
   );
 }

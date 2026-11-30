@@ -76,7 +76,7 @@ describe('ApiKeyManageDialog', () => {
     return onClose
   }
 
-  it('titles the dialog with the alias and shows the key-preselected quota section, reset quota, lifecycle actions, and the embedded enforcement log', async () => {
+  it('titles the dialog with the alias and shows direct 3-window quota inputs, lifecycle actions, and the embedded enforcement log', async () => {
     await renderDialog({
       onSavePolicies: vi.fn(async () => true),
       onResetQuotas: vi.fn(async () => true),
@@ -87,14 +87,15 @@ describe('ApiKeyManageDialog', () => {
     const main = dialogOf('Primary')
     expect(main).toBeDefined()
 
-    // 配额区块：只针对这一个 key，key 选择器隐藏，周期选择器照常渲染。
+    // 配额区块：只针对这一个 key，不再有 key 选择器、周期复选框和独立的重置分区，打开即展示三个周期输入。
     expect(main!.querySelector('[data-api-key-manage-quota] [data-api-key-quota-select-all]')).toBeNull()
     expect(main!.querySelector(`[data-api-key-manage-quota] [data-api-key-quota-key="${apiKey.id}"]`)).toBeNull()
-    expect(main!.querySelector('[data-api-key-manage-quota] [data-api-key-quota-period="weekly"]')).not.toBeNull()
+    expect(main!.querySelector('[data-api-key-manage-quota] [data-api-key-quota-period]')).toBeNull()
+    expect(main!.querySelector('[data-api-key-manage-reset]')).toBeNull()
+    expect(main!.querySelector('[data-api-key-manage-quota] input[data-api-key-quota-value="daily"]')).not.toBeNull()
+    expect(main!.querySelector('[data-api-key-manage-quota] input[data-api-key-quota-value="weekly"]')).not.toBeNull()
+    expect(main!.querySelector('[data-api-key-manage-quota] input[data-api-key-quota-value="monthly"]')).not.toBeNull()
     expect(buttonIn(main, 'Save')).toBeDefined()
-
-    // 重置区块：默认勾选 weekly，和批量弹窗一致，但只作用于这一个 key。
-    expect(main!.querySelector<HTMLInputElement>('[data-api-key-manage-reset] [data-api-key-quota-period="weekly"]')!.checked).toBe(true)
 
     // 生命周期动作从行内搬进了面板。
     expect(buttonIn(main, 'Regenerate')).toBeDefined()
@@ -195,31 +196,33 @@ describe('ApiKeyManageDialog', () => {
     expect(onDisableKey).not.toHaveBeenCalled()
   })
 
-  it('requires at least one period before resetting quota, and otherwise scopes the reset to only this key', async () => {
+  it('scopes per-window quota reset to only this key (allKeys: false)', async () => {
+    const configuredKey: CpaApiKeySettingsItem = {
+      ...apiKey,
+      policy: {
+        enabled: true,
+        enforcementState: 'active',
+        tightest: null,
+        limits: [{ type: 'cost', window: 'weekly', value: 100, used: 20, ratio: 0.2, baseValue: 100 }],
+      },
+    }
     const onResetQuotas = vi.fn(async () => true)
-    await renderDialog({ onResetQuotas })
+    await act(async () => {
+      root.render(
+        <ApiKeyManageDialog
+          item={configuredKey}
+          onClose={vi.fn()}
+          onRegenerated={vi.fn()}
+          onResetQuotas={onResetQuotas}
+        />,
+      )
+    })
     const main = dialogOf('Primary')!
-    const reset = main.querySelector<HTMLElement>('[data-api-key-manage-reset]')!
-    const weekly = reset.querySelector<HTMLInputElement>('[data-api-key-quota-period="weekly"]')!
+    const weeklyReset = main.querySelector<HTMLButtonElement>('[data-api-key-quota-row-reset="weekly"]')!
+    expect(weeklyReset).not.toBeNull()
 
-    // 取消默认勾选的 weekly，变成零选中再提交。
     await act(async () => {
-      weekly.click()
-    })
-    expect(weekly.checked).toBe(false)
-    await act(async () => {
-      reset.querySelector<HTMLButtonElement>('[data-api-key-quota-reset-submit]')!.click()
-      await Promise.resolve()
-    })
-    expect(onResetQuotas).not.toHaveBeenCalled()
-    expect(reset.textContent).toContain('usage_stats.api_key_quota_select_periods_required')
-
-    // 重新勾选后可以正常提交；请求必须固定是单 key（allKeys:false），不会被误判成全局重置。
-    await act(async () => {
-      weekly.click()
-    })
-    await act(async () => {
-      reset.querySelector<HTMLButtonElement>('[data-api-key-quota-reset-submit]')!.click()
+      weeklyReset.click()
       await Promise.resolve()
     })
     expect(onResetQuotas).toHaveBeenCalledWith({ allKeys: false, apiKeyIds: [apiKey.id], windows: ['weekly'] })

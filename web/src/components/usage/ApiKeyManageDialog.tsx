@@ -12,67 +12,12 @@ import type {
 import { ApiKeyModelAccessSection } from './ApiKeyModelAccessDialogs';
 import {
   ApiKeyQuotaSection,
-  PeriodPicker,
-  buildSingleKeyQuotaResetRequest,
   type QuotaAdjustmentRequest,
   type QuotaAdjustmentResult,
   type QuotaPolicyUpdateRequest,
   type QuotaResetRequest,
 } from './ApiKeyQuotaDialogs';
 import styles from '@/pages/UsagePage.module.scss';
-
-// 单 key 面板不提供临时调整 / 重置 handler 时的兜底：保持子组件 props 必填，行为上等同什么都没做。
-const noopAdjustQuotas = async (): Promise<QuotaAdjustmentResult | null> => null;
-const noopClearQuotaAdjustments = async (): Promise<boolean> => false;
-
-const toggleWindow = (current: ReadonlySet<ApiKeyLimitWindow>, window: ApiKeyLimitWindow) => {
-  const next = new Set(current);
-  if (next.has(window)) next.delete(window);
-  else next.add(window);
-  return next;
-};
-
-interface ResetQuotaSectionProps {
-  item: CpaApiKeySettingsItem;
-  onResetQuotas: (request: QuotaResetRequest) => Promise<boolean>;
-}
-
-// 面板内嵌的重置区块：只对这一个 key 生效，复用批量弹窗同款的周期选择器与请求构造函数。
-function ResetQuotaSection({ item, onResetQuotas }: ResetQuotaSectionProps) {
-  const { t } = useTranslation();
-  const [windows, setWindows] = useState<Set<ApiKeyLimitWindow>>(() => new Set<ApiKeyLimitWindow>(['weekly']));
-  const [error, setError] = useState<'periods' | null>(null);
-  const [pending, setPending] = useState(false);
-
-  const handleSubmit = useCallback(async () => {
-    const built = buildSingleKeyQuotaResetRequest(item.id, windows);
-    setError(built.error);
-    if (!built.request) return;
-    setPending(true);
-    try {
-      await onResetQuotas(built.request);
-    } finally {
-      setPending(false);
-    }
-  }, [item.id, onResetQuotas, windows]);
-
-  return (
-    <div data-api-key-manage-reset>
-      <p className={styles.apiKeyPolicyUsageHint}>{t('usage_stats.api_key_quota_reset_hint')}</p>
-      <PeriodPicker
-        selected={windows}
-        onToggle={(window) => { setWindows((current) => toggleWindow(current, window)); setError(null); }}
-        disabled={pending}
-      />
-      {error === 'periods' && <p className={styles.apiKeyPolicyError}>{t('usage_stats.api_key_quota_select_periods_required')}</p>}
-      <div className={styles.apiKeyManageActions}>
-        <Button type="button" variant="danger" loading={pending} onClick={() => void handleSubmit()} data-api-key-quota-reset-submit>
-          {t('usage_stats.api_key_quota_reset_submit')}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 export interface ApiKeyManageDialogProps {
   item: CpaApiKeySettingsItem;
@@ -172,21 +117,16 @@ export function ApiKeyManageDialog({
     <>
       <Modal open title={title} onClose={onClose}>
         <div className={styles.apiKeyManageStack}>
-          {onSavePolicies && (
+          {(onSavePolicies || onResetQuotas) && (
             <section className={styles.apiKeyManageSection} data-api-key-manage-quota>
               <h3 className={styles.apiKeyManageSectionTitle}>{t('usage_stats.api_key_quota_settings_title')}</h3>
               <ApiKeyQuotaSection
                 item={item}
                 onSubmit={onSavePolicies}
-                onAdjust={onAdjustQuotas ?? noopAdjustQuotas}
-                onClearAdjustments={onClearQuotaAdjustments ?? noopClearQuotaAdjustments}
+                onAdjust={onAdjustQuotas}
+                onClearAdjustments={onClearQuotaAdjustments}
+                onResetQuotas={onResetQuotas}
               />
-            </section>
-          )}
-          {onResetQuotas && (
-            <section className={styles.apiKeyManageSection}>
-              <h3 className={styles.apiKeyManageSectionTitle}>{t('usage_stats.api_key_quota_reset_title')}</h3>
-              <ResetQuotaSection item={item} onResetQuotas={onResetQuotas} />
             </section>
           )}
           {modelAccess?.available && onSaveModelAccess && (

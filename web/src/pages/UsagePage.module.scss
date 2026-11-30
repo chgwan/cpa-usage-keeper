@@ -2547,11 +2547,103 @@
   font-weight: 800;
 }
 
-// quota 区块内嵌表单（面板没有外层 Modal footer，Save/Apply/Clear 按钮放在内容区里）。
+// quota 区块内嵌表单（面板没有外层 Modal footer，Save 按钮放在内容区里）。
 .apiKeyQuotaSectionStack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+}
+
+.apiKeyQuotaRows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.apiKeyQuotaRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-secondary) 48%, transparent);
+}
+
+.apiKeyQuotaRowHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.apiKeyQuotaRowWindow {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.apiKeyQuotaRowStatus {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.apiKeyQuotaRowStatusBreached {
+  color: var(--danger-color, #ef4444);
+}
+
+.apiKeyQuotaRowControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.apiKeyQuotaRowInput {
+  flex: 1 1 130px;
+  min-width: 0;
+
+  :global(.form-group) {
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+}
+
+.apiKeyQuotaRowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.apiKeyQuotaRowAdjustBar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--border-color) 75%, transparent);
+
+  .apiKeyPolicyUsageHint {
+    padding-left: 0;
+    margin: 0;
+  }
+}
+
+.apiKeyQuotaRowAdjustInputRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  :global(.form-group) {
+    flex: 1 1 120px;
+    min-width: 0;
+    margin-bottom: 0;
+  }
 }
 
 // flex-grow 而不是固定网格列数：1/2/3 个按钮（Save 单个、Apply+Clear 两个、三个生命周期动作）

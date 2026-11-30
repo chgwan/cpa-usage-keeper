@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
-// item 5 回归：per-key 面板（hideKeyPicker）里的提示语和"当前调整"展示。
-// ApiKeyQuotaSection 永远 hideKeyPicker=true，是验证这个场景最直接的组件。
+// 单 key 管理面板直出三周期限额编辑器：打开即展示日/周/月当前限额（baseValue）、
+// 用量、临时调整徽章，以及行内 Adjust / Clear temp / Reset 操作。
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -13,27 +13,27 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
 const translations: Record<string, string> = {
   'common.save': 'Save',
-  'usage_stats.api_key_quota_mode_switch_label': 'Quota mode',
-  'usage_stats.api_key_quota_mode_normal': 'Normal limit',
-  'usage_stats.api_key_quota_mode_temporary': 'Temporary adjustment',
-  // 单 key 与多 key 的提示语必须是两份不同的文案，这样才能断言面板用的是哪一份。
-  'usage_stats.api_key_quota_settings_hint': 'MULTI_KEY_NORMAL_HINT',
+  'common.cancel': 'Cancel',
   'usage_stats.api_key_quota_settings_hint_single_key': 'SINGLE_KEY_NORMAL_HINT',
-  'usage_stats.api_key_quota_adjustment_hint': 'MULTI_KEY_TEMP_HINT',
   'usage_stats.api_key_quota_adjustment_hint_single_key': 'SINGLE_KEY_TEMP_HINT',
-  'usage_stats.api_key_quota_periods_label': 'Periods',
+  'usage_stats.api_key_policy_limit_cost': 'Cost (USD)',
   'usage_stats.api_key_policy_window_daily': 'Daily',
   'usage_stats.api_key_policy_window_weekly': 'Weekly',
   'usage_stats.api_key_policy_window_monthly': 'Monthly',
+  'usage_stats.api_key_quota_no_limit_placeholder': 'No limit',
   'usage_stats.api_key_quota_adjustment_amount_label': 'Adjustment amount (USD)',
   'usage_stats.api_key_quota_adjustment_apply': 'Apply adjustment',
-  'usage_stats.api_key_quota_adjustment_clear': 'Clear adjustment',
-  'usage_stats.api_key_quota_adjustment_current': 'Current: {{window}} {{value}}',
-  'usage_stats.api_key_quota_adjustment_none': 'No temporary adjustment this period.',
+  'usage_stats.api_key_quota_adjustment_invalid_value': 'Invalid adjustment',
+  'usage_stats.api_key_quota_adjustment_badge': 'temp {{amount}}',
+  'usage_stats.api_key_quota_adjustment_title': 'Normal limit: {{value}}',
+  'usage_stats.api_key_quota_row_adjust': 'Adjust',
+  'usage_stats.api_key_quota_row_clear_temp': 'Clear temp',
+  'usage_stats.api_key_quota_reset_submit': 'Reset',
+  'usage_stats.api_key_quota_reset_hint': 'Reset hint',
+  'usage_stats.api_key_policy_invalid_value': 'Invalid limit',
   'usage_stats.api_key_policy_logs': 'Logs',
 }
 
-// 真正展开 {{placeholder}}，这样才能确认传进 t() 的 window/value 参数正确，不只是 key 命中。
 const t = (key: string, options?: Record<string, string>) => {
   const template = translations[key] ?? key
   if (!options) return template
@@ -44,9 +44,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t }),
 }))
 
-// 单 key 面板场景：weekly 有正常限额 100 + 当前生效调整 +500（effective 600），daily 没有任何限额/调整。
 const item: CpaApiKeySettingsItem = {
   id: '42',
+  sourceType: 'native',
+  accessProvider: '',
   apiKey: 'sk-single123456',
   keyAlias: 'Single',
   displayKey: 'sk-*********123456',
@@ -62,7 +63,12 @@ const item: CpaApiKeySettingsItem = {
   },
 }
 
-describe('ApiKeyQuotaSection single-key hints and current adjustment (item 5)', () => {
+const setInputValue = (input: HTMLInputElement, value: string) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+describe('ApiKeyQuotaSection direct 3-window editor', () => {
   let container: HTMLDivElement
   let root: Root
 
@@ -77,7 +83,7 @@ describe('ApiKeyQuotaSection single-key hints and current adjustment (item 5)', 
     container.remove()
   })
 
-  it('shows the single-key hint (not the multi-key one) in normal and temporary mode', () => {
+  it('shows all 3 windows immediately on open with baseValue pre-filled and temp badge visible', () => {
     act(() => {
       root.render(
         <ApiKeyQuotaSection
@@ -85,46 +91,151 @@ describe('ApiKeyQuotaSection single-key hints and current adjustment (item 5)', 
           onSubmit={vi.fn(async () => true)}
           onAdjust={vi.fn(async () => null)}
           onClearAdjustments={vi.fn(async () => true)}
+          onResetQuotas={vi.fn(async () => true)}
         />,
       )
     })
-    expect(container.textContent).toContain('SINGLE_KEY_NORMAL_HINT')
-    expect(container.textContent).not.toContain('MULTI_KEY_NORMAL_HINT')
 
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-api-key-quota-mode="temporary"]')!.click()
-    })
-    expect(container.textContent).toContain('SINGLE_KEY_TEMP_HINT')
-    expect(container.textContent).not.toContain('MULTI_KEY_TEMP_HINT')
+    expect(container.textContent).toContain('SINGLE_KEY_NORMAL_HINT')
+    // 不再有批量模式切换与周期复选框。
+    expect(container.querySelector('[data-api-key-quota-mode]')).toBeNull()
+    expect(container.querySelector('[data-api-key-quota-period]')).toBeNull()
+
+    const dailyInput = container.querySelector<HTMLInputElement>('input[data-api-key-quota-value="daily"]')!
+    const weeklyInput = container.querySelector<HTMLInputElement>('input[data-api-key-quota-value="weekly"]')!
+    const monthlyInput = container.querySelector<HTMLInputElement>('input[data-api-key-quota-value="monthly"]')!
+    expect(dailyInput.value).toBe('')
+    // 必须预填常规限额 100，而不是临时调整后的生效值 600。
+    expect(weeklyInput.value).toBe('100')
+    expect(monthlyInput.value).toBe('')
+
+    expect(container.querySelector('[data-api-key-quota-row-status="daily"]')?.textContent).toBe('No limit')
+    expect(container.querySelector('[data-api-key-quota-row-status="weekly"]')?.textContent).toContain('$40.0000 / $600.0000 · 7%')
+    expect(container.querySelector('[data-api-key-quota-current-adjustment="weekly"]')?.textContent).toContain('temp +$500.00')
+
+    // 未配置限额的周期不显示 Adjust / Clear temp / Reset。
+    expect(container.querySelector('[data-api-key-quota-row-adjust="daily"]')).toBeNull()
+    expect(container.querySelector('[data-api-key-quota-row-clear="daily"]')).toBeNull()
+    expect(container.querySelector('[data-api-key-quota-row-reset="daily"]')).toBeNull()
+    expect(container.querySelector('[data-api-key-quota-row-adjust="weekly"]')).not.toBeNull()
+    expect(container.querySelector('[data-api-key-quota-row-clear="weekly"]')).not.toBeNull()
+    expect(container.querySelector('[data-api-key-quota-row-reset="weekly"]')).not.toBeNull()
   })
 
-  it('shows the current active adjustment for a period that has one, and "no adjustment" for one that does not', () => {
+  it('validates and saves all 3 windows directly (treating empty as null removal)', async () => {
+    const onSubmit = vi.fn(async () => true)
+    act(() => {
+      root.render(<ApiKeyQuotaSection item={item} onSubmit={onSubmit} />)
+    })
+
+    const dailyInput = container.querySelector<HTMLInputElement>('input[data-api-key-quota-value="daily"]')!
+    const weeklyInput = container.querySelector<HTMLInputElement>('input[data-api-key-quota-value="weekly"]')!
+    const submit = container.querySelector<HTMLButtonElement>('[data-api-key-quota-settings-submit]')!
+
+    // 0 或负数被拦截，不发起请求。
+    await act(async () => { setInputValue(dailyInput, '0') })
+    await act(async () => { submit.click(); await Promise.resolve() })
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Invalid limit')
+
+    await act(async () => {
+      setInputValue(dailyInput, '25')
+      setInputValue(weeklyInput, '')
+    })
+    await act(async () => { submit.click(); await Promise.resolve() })
+    expect(onSubmit).toHaveBeenCalledWith({
+      apiKeyIds: ['42'],
+      limits: { daily: 25, weekly: null, monthly: null },
+    })
+  })
+
+  it('supports inline per-window Adjust, Clear temp, and single-key Reset without checkboxes', async () => {
+    const onAdjust = vi.fn(async () => ({ applied: [{ apiKeyId: '42', window: 'weekly' as const }], skipped: [] }))
+    const onClearAdjustments = vi.fn(async () => true)
+    const onResetQuotas = vi.fn(async () => true)
+
     act(() => {
       root.render(
         <ApiKeyQuotaSection
           item={item}
           onSubmit={vi.fn(async () => true)}
-          onAdjust={vi.fn(async () => null)}
-          onClearAdjustments={vi.fn(async () => true)}
+          onAdjust={onAdjust}
+          onClearAdjustments={onClearAdjustments}
+          onResetQuotas={onResetQuotas}
         />,
       )
     })
-    act(() => {
-      container.querySelector<HTMLButtonElement>('[data-api-key-quota-mode="temporary"]')!.click()
-    })
-    // 还没选任何周期时，不展示任何"当前调整"行。
-    expect(container.querySelector('[data-api-key-quota-current-adjustment]')).toBeNull()
 
+    // 展开行内临时调整。
     act(() => {
-      container.querySelector<HTMLInputElement>('input[data-api-key-quota-period="weekly"]')!.click()
+      container.querySelector<HTMLButtonElement>('[data-api-key-quota-row-adjust="weekly"]')!.click()
     })
-    const weeklyLine = container.querySelector('[data-api-key-quota-current-adjustment="weekly"]')
-    expect(weeklyLine?.textContent).toBe('Current: Weekly +$500.00')
+    expect(container.querySelector('[data-api-key-quota-row-adjust-bar="weekly"]')?.textContent).toContain('SINGLE_KEY_TEMP_HINT')
 
-    act(() => {
-      container.querySelector<HTMLInputElement>('input[data-api-key-quota-period="daily"]')!.click()
+    // 无效金额报错。
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-api-key-quota-adjustment-apply]')!.click()
+      await Promise.resolve()
     })
-    const dailyLine = container.querySelector('[data-api-key-quota-current-adjustment="daily"]')
-    expect(dailyLine?.textContent).toBe('No temporary adjustment this period.')
+    expect(onAdjust).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Invalid adjustment')
+
+    // 应用有效金额后收起调整栏。
+    const amountInput = container.querySelector<HTMLInputElement>('[data-api-key-quota-adjustment-amount]')!
+    await act(async () => { setInputValue(amountInput, '+200') })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-api-key-quota-adjustment-apply]')!.click()
+      await Promise.resolve()
+    })
+    expect(onAdjust).toHaveBeenCalledWith({ apiKeyIds: ['42'], windows: ['weekly'], deltaUsd: 200 })
+    expect(container.querySelector('[data-api-key-quota-row-adjust-bar="weekly"]')).toBeNull()
+
+    // 清除临时调整。
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-api-key-quota-row-clear="weekly"]')!.click()
+      await Promise.resolve()
+    })
+    expect(onClearAdjustments).toHaveBeenCalledWith({ apiKeyIds: ['42'], windows: ['weekly'] })
+
+    // 单周期清零：固定 allKeys: false。
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-api-key-quota-row-reset="weekly"]')!.click()
+      await Promise.resolve()
+    })
+    expect(onResetQuotas).toHaveBeenCalledWith({ allKeys: false, apiKeyIds: ['42'], windows: ['weekly'] })
+  })
+
+  it('preserves unsaved user edits during background item refreshes, and syncs clean windows or new items', () => {
+    act(() => {
+      root.render(<ApiKeyQuotaSection item={item} onSubmit={vi.fn(async () => true)} />)
+    })
+
+    const dailyInput = () => container.querySelector<HTMLInputElement>('input[data-api-key-quota-value="daily"]')!
+    const weeklyInput = () => container.querySelector<HTMLInputElement>('input[data-api-key-quota-value="weekly"]')!
+
+    // 用户把 daily 改成未保存的 77；weekly 未动。
+    act(() => { setInputValue(dailyInput(), '77') })
+
+    // 后台刷新更新了 weekly 限额，未保存的 daily 77 必须保留。
+    const refreshed: CpaApiKeySettingsItem = {
+      ...item,
+      policy: {
+        ...item.policy!,
+        limits: [{ type: 'cost', window: 'weekly', value: 250, used: 40, ratio: 40 / 250, baseValue: 250 }],
+      },
+    }
+    act(() => {
+      root.render(<ApiKeyQuotaSection item={refreshed} onSubmit={vi.fn(async () => true)} />)
+    })
+    expect(dailyInput().value).toBe('77')
+    expect(weeklyInput().value).toBe('250')
+
+    // 切换到另一个 key 时重置全部草稿。
+    const otherItem: CpaApiKeySettingsItem = { ...item, id: '99', policy: { enabled: true, enforcementState: 'active', tightest: null, limits: [] } }
+    act(() => {
+      root.render(<ApiKeyQuotaSection item={otherItem} onSubmit={vi.fn(async () => true)} />)
+    })
+    expect(dailyInput().value).toBe('')
+    expect(weeklyInput().value).toBe('')
   })
 })
