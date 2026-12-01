@@ -22,6 +22,11 @@ export interface QuotaBillingUsageDisplay {
   remaining?: string
 }
 
+export interface QuotaRequestUsageDisplay {
+  remaining: string
+  limit: string
+}
+
 export interface DisplayQuota {
   usageBreakdown?: UsageQuotaRow['usageBreakdown']
   key: string
@@ -41,6 +46,7 @@ export interface DisplayQuota {
   windowUsage?: QuotaWindowUsageDisplay
   windowUsageEstimate?: QuotaWindowUsageDisplay
   billingUsage?: QuotaBillingUsageDisplay
+  requestUsage?: QuotaRequestUsageDisplay
   status: QuotaStatus
 }
 
@@ -237,8 +243,23 @@ function toDisplayQuota(row: UsageQuotaRow): DisplayQuota | undefined {
     windowUsage: quotaWindowUsage(row),
     windowUsageEstimate: quotaWindowUsageEstimate(row, percentDisplay),
     billingUsage: quotaBillingUsage(row),
+    requestUsage: quotaRequestUsage(row, remaining, limit),
     status: quotaStatus(row, percentDisplay.percent, percentDisplay.kind),
   }
+}
+
+function quotaRequestUsage(row: UsageQuotaRow, remaining?: number, limit?: number): QuotaRequestUsageDisplay | undefined {
+  if (row.metric !== 'premium_interactions' || remaining === undefined || limit === undefined || limit <= 0 || remaining < 0) {
+    return undefined
+  }
+  return {
+    remaining: formatQuotaRequestCount(remaining),
+    limit: formatQuotaRequestCount(limit),
+  }
+}
+
+function formatQuotaRequestCount(value: number): string {
+  return Number(value.toFixed(1)).toString()
 }
 
 function quotaBillingUsage(row: UsageQuotaRow): QuotaBillingUsageDisplay | undefined {

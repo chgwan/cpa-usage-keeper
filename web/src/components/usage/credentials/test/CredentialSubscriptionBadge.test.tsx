@@ -11,6 +11,7 @@ describe('CredentialSubscriptionBadge', () => {
       'codex-pro20x', 'codex-free', 'codex-unknown',
       'claude-free', 'claude-pro', 'claude-max', 'claude-max5x', 'claude-max20x', 'claude-team',
       'antigravity-free', 'antigravity-pro', 'antigravity-ultra-lite', 'antigravity-ultra', 'antigravity-unknown',
+      'copilot-free', 'copilot-pro', 'copilot-pro-plus', 'copilot-max', 'copilot-business', 'copilot-enterprise',
     ]
     for (const kind of kinds) {
       const html = renderToStaticMarkup(createElement(CredentialSubscriptionBadge, {

@@ -69,6 +69,20 @@ describe('credentialSubscription', () => {
     })
   })
 
+  it.each([
+    ['free', 'copilot-free', 'usage_stats.credentials_subscription_copilot_free'],
+    ['pro', 'copilot-pro', 'usage_stats.credentials_subscription_copilot_pro'],
+    ['pro-plus', 'copilot-pro-plus', 'usage_stats.credentials_subscription_copilot_pro_plus'],
+    ['max', 'copilot-max', 'usage_stats.credentials_subscription_copilot_max'],
+    ['business', 'copilot-business', 'usage_stats.credentials_subscription_copilot_business'],
+    ['enterprise', 'copilot-enterprise', 'usage_stats.credentials_subscription_copilot_enterprise'],
+  ] as const)('maps Copilot %s to its namespaced badge', (plan, kind, labelKey) => {
+    expect(resolveCredentialSubscriptionBadge({ provider: ' Copilot ', plan: ` ${plan.toUpperCase()} ` })).toEqual({
+      kind,
+      labelKey,
+    })
+  })
+
   it.each(['constructor', 'toString', '__proto__'])('treats inherited object key %s as an unknown plan', (plan) => {
     expect(resolveCredentialSubscriptionBadge({ provider: 'codex', plan })).toEqual({
       kind: 'codex-unknown',

@@ -8,6 +8,7 @@ describe('credentialProviderFilters', () => {
       { type: 'antigravity', count: 1 },
       { type: 'claude', count: 2 },
       { type: 'codex', count: 3 },
+      { type: 'copilot', count: 2 },
       { type: 'devin', count: 9 },
       { type: 'gemini', count: 2 },
       { type: 'kimi', count: 4 },
@@ -24,10 +25,11 @@ describe('credentialProviderFilters', () => {
     ]
     const options = buildCredentialProviderFilterOptions('credentials', counts)
     expect(options.map((option) => [option.key, option.count])).toEqual([
-      ['all', 70],
+      ['all', 72],
       ['antigravity', 1],
       ['claude', 2],
       ['codex', 3],
+      ['copilot', 2],
       ['devin', 9],
       ['gemini', 6],
       ['kimi', 10],
@@ -35,6 +37,7 @@ describe('credentialProviderFilters', () => {
       ['vertex', 7],
     ])
     expect(credentialProviderFilterTypes('credentials', 'gemini')).toEqual(['gemini', 'gemini-cli'])
+    expect(credentialProviderFilterTypes('credentials', 'copilot')).toEqual(['copilot'])
     expect(credentialProviderFilterTypes('credentials', 'devin')).toEqual(['devin'])
     expect(credentialProviderFilterTypes('credentials', 'kimi')).toEqual(['kimi', 'kimi-ai', 'kimi.ai', 'kimi.com'])
     expect(credentialProviderFilterTypes('credentials', 'xai')).toEqual(['xai'])

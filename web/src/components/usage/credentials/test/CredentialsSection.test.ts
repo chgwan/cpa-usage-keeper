@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { CredentialsSection, CredentialQuotaPanel, INSPECTION_RESULT_PAGE_SIZE_OPTIONS, QuotaAutoRefreshSettingsModal, QuotaInspectionModal, buildInspectionResultsPage, buildInvalidInspectionAccountFileNames, buildQuotaAutoRefreshSettings, formatInspectionCompletedAt, formatInspectionProgressPercent, formatQuotaErrorDisplay, formatQuotaResetDuration, formatQuotaResetLabel, formatQuotaWindowUsageAriaLabel, inspectionIndicatorTone, invertInvalidInspectionAccountFileNames, isAutoRefreshSettingsControlDisabled, isAutoRefreshSettingsSaveDisabled, isInspectionStartDisabled, isQuotaInspectionCloseDisabled, isSelectableInspectionStatusFilter, nextInspectionResultStatusFilter, resolveQuotaAutoRefreshSettingsLoadFailure, selectAllInvalidInspectionAccountFileNames } from '../CredentialsSection'
+import { CredentialsSection, CredentialQuotaPanel, INSPECTION_RESULT_PAGE_SIZE_OPTIONS, QuotaAutoRefreshSettingsModal, QuotaInspectionModal, buildInspectionResultsPage, buildInvalidInspectionAccountFileNames, buildQuotaAutoRefreshSettings, formatInspectionCompletedAt, formatInspectionProgressPercent, formatQuotaErrorDisplay, formatQuotaRequestUsageAriaLabel, formatQuotaResetDuration, formatQuotaResetLabel, formatQuotaWindowUsageAriaLabel, inspectionIndicatorTone, invertInvalidInspectionAccountFileNames, isAutoRefreshSettingsControlDisabled, isAutoRefreshSettingsSaveDisabled, isInspectionStartDisabled, isQuotaInspectionCloseDisabled, isSelectableInspectionStatusFilter, nextInspectionResultStatusFilter, resolveQuotaAutoRefreshSettingsLoadFailure, selectAllInvalidInspectionAccountFileNames } from '../CredentialsSection'
 import { createCredentialSectionProps } from './credentialSectionFixtures'
 import type { CredentialRow, DisplayQuota } from '../credentialViewModels'
 import type { UsageQuotaInspectionResult, UsageQuotaInspectionResultStatus } from '@/lib/types'
@@ -734,5 +734,39 @@ describe('CredentialsSection inspection results', () => {
     expect(selectAllInvalidInspectionAccountFileNames(fileNames)).toEqual(fileNames)
     expect(invertInvalidInspectionAccountFileNames(fileNames, ['a.json', 'c.json'])).toEqual(['b.json'])
     expect(invertInvalidInspectionAccountFileNames(fileNames, [])).toEqual(fileNames)
+  })
+})
+
+describe('CredentialsSection Copilot quota presentation', () => {
+  it('renders Copilot premium request counts and refresh capability', () => {
+    const row = createRow({
+      identity: { id: '9', identity: 'copilot-auth', provider: 'copilot', type: 'copilot', is_deleted: false },
+      providerLabel: 'copilot',
+      typeLabel: 'copilot',
+      displayQuotas: [{
+        key: 'premium_interactions',
+        label: 'Monthly',
+        scope: 'summary',
+        percent: 5.7,
+        barPercent: 5.7,
+        percentKind: 'remaining',
+        requestUsage: { remaining: '1150.9', limit: '20000' },
+        resetText: '2026-12-01T00:00:00Z',
+        status: 'danger',
+      } as DisplayQuota],
+    })
+    const html = renderToStaticMarkup(createElement(CredentialQuotaPanel, {
+      row,
+      quotaUsageMode: 'current',
+      timeZone: 'Asia/Shanghai',
+      onRefresh: () => undefined,
+    }))
+    expect(html).toContain('1150.9 / 20000')
+    expect(html).toContain('6%')
+    expect(html).not.toContain('disabled=""')
+    expect(formatQuotaRequestUsageAriaLabel((key, params) => `${key}:${params?.remaining ?? ''}/${params?.limit ?? ''}`, {
+      remaining: '1150.9',
+      limit: '20000',
+    })).toBe('usage_stats.credentials_quota_request_usage_aria:1150.9/20000')
   })
 })

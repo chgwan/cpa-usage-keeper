@@ -19,6 +19,12 @@ export type SubscriptionBadgeKind =
   | 'antigravity-ultra-lite'
   | 'antigravity-ultra'
   | 'antigravity-unknown'
+  | 'copilot-free'
+  | 'copilot-pro'
+  | 'copilot-pro-plus'
+  | 'copilot-max'
+  | 'copilot-business'
+  | 'copilot-enterprise'
 
 export type SubscriptionBadgeModel = {
   kind: SubscriptionBadgeKind
@@ -51,10 +57,20 @@ const ANTIGRAVITY_PRESENTATIONS = new Map<string, Omit<SubscriptionBadgeModel, '
   ['ultra', { kind: 'antigravity-ultra', labelKey: 'usage_stats.credentials_subscription_antigravity_ultra' }],
 ])
 
+const COPILOT_PRESENTATIONS = new Map<string, Omit<SubscriptionBadgeModel, 'fallbackLabel'>>([
+  ['free', { kind: 'copilot-free', labelKey: 'usage_stats.credentials_subscription_copilot_free' }],
+  ['pro', { kind: 'copilot-pro', labelKey: 'usage_stats.credentials_subscription_copilot_pro' }],
+  ['pro-plus', { kind: 'copilot-pro-plus', labelKey: 'usage_stats.credentials_subscription_copilot_pro_plus' }],
+  ['max', { kind: 'copilot-max', labelKey: 'usage_stats.credentials_subscription_copilot_max' }],
+  ['business', { kind: 'copilot-business', labelKey: 'usage_stats.credentials_subscription_copilot_business' }],
+  ['enterprise', { kind: 'copilot-enterprise', labelKey: 'usage_stats.credentials_subscription_copilot_enterprise' }],
+])
+
 const PRESENTATIONS_BY_PROVIDER = new Map([
   ['codex', CODEX_PRESENTATIONS],
   ['claude', CLAUDE_PRESENTATIONS],
   ['antigravity', ANTIGRAVITY_PRESENTATIONS],
+  ['copilot', COPILOT_PRESENTATIONS],
 ])
 
 export function resolveCredentialSubscriptionBadge(subscription?: UsageSubscriptionInfo): SubscriptionBadgeModel | undefined {

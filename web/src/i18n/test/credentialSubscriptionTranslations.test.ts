@@ -12,6 +12,12 @@ const OFFICIAL_PLAN_LABELS = {
   'usage_stats.credentials_subscription_antigravity_pro': 'Pro',
   'usage_stats.credentials_subscription_antigravity_ultra_lite': 'Ultra Lite',
   'usage_stats.credentials_subscription_antigravity_ultra': 'Ultra',
+  'usage_stats.credentials_subscription_copilot_free': 'Free',
+  'usage_stats.credentials_subscription_copilot_pro': 'Pro',
+  'usage_stats.credentials_subscription_copilot_pro_plus': 'Pro+',
+  'usage_stats.credentials_subscription_copilot_max': 'Max',
+  'usage_stats.credentials_subscription_copilot_business': 'Business',
+  'usage_stats.credentials_subscription_copilot_enterprise': 'Enterprise',
 } as const
 
 describe('credential subscription translations', () => {

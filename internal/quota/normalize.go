@@ -69,6 +69,13 @@ func NormalizeQuotaRows(output ProviderOutput) []QuotaRow {
 			return nil
 		}
 		return normalizeXAIQuotaRows(*result)
+	case CopilotResult:
+		return normalizeCopilotQuotaRows(result)
+	case *CopilotResult:
+		if result == nil {
+			return nil
+		}
+		return normalizeCopilotQuotaRows(*result)
 	default:
 		return nil
 	}
@@ -530,6 +537,31 @@ func normalizeXAIQuotaRows(result XAIResult) []QuotaRow {
 	}
 	rows = append(rows, xaiMonthlyQuotaRows(monthlyConfig)...)
 	return rows
+}
+
+func normalizeCopilotQuotaRows(result CopilotResult) []QuotaRow {
+	if result.Quota == nil || result.Quota.PremiumInteractions == nil {
+		return nil
+	}
+	snapshot := result.Quota.PremiumInteractions
+	percentRemaining := math.Max(0, math.Min(100, snapshot.PercentRemaining))
+	limitReached := percentRemaining <= 0
+	row := QuotaRow{
+		Key:               "premium_interactions",
+		Label:             "Monthly",
+		Scope:             "summary",
+		Metric:            "premium_interactions",
+		RemainingFraction: floatPtr(percentRemaining / 100),
+		Allowed:           boolPtr(!limitReached),
+		LimitReached:      boolPtr(limitReached),
+		ResetAt:           result.Quota.QuotaResetAt,
+	}
+	if snapshot.QuotaRemaining != nil && snapshot.Entitlement != nil && *snapshot.Entitlement > 0 {
+		row.Remaining = floatPtr(*snapshot.QuotaRemaining)
+		row.Limit = floatPtr(*snapshot.Entitlement)
+		row.Used = floatPtr(math.Max(0, *snapshot.Entitlement-*snapshot.QuotaRemaining))
+	}
+	return []QuotaRow{row}
 }
 
 func xaiBillingConfig(payload *XAIBillingPayload) *XAIBillingConfig {

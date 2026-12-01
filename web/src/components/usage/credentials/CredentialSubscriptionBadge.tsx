@@ -26,6 +26,12 @@ const BADGE_PRESENTATIONS: Record<SubscriptionBadgeKind, BadgePresentation> = {
   'antigravity-ultra-lite': { className: styles.credentialPlanBadgePro5x, hasPremiumMotion: true },
   'antigravity-ultra': { className: styles.credentialPlanBadgePro20x, hasPremiumMotion: true },
   'antigravity-unknown': { className: styles.credentialPlanBadgeNeutral, hasPremiumMotion: false },
+  'copilot-free': { className: styles.credentialPlanBadgeFree, hasPremiumMotion: false },
+  'copilot-pro': { className: styles.credentialPlanBadgePlus, hasPremiumMotion: true },
+  'copilot-pro-plus': { className: styles.credentialPlanBadgePro5x, hasPremiumMotion: true },
+  'copilot-max': { className: styles.credentialPlanBadgePro20x, hasPremiumMotion: true },
+  'copilot-business': { className: styles.credentialPlanBadgeTeam, hasPremiumMotion: true },
+  'copilot-enterprise': { className: styles.credentialPlanBadgeEnterprise, hasPremiumMotion: true },
 }
 
 export function CredentialSubscriptionBadge({ model }: { model: SubscriptionBadgeModel }) {

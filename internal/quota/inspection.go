@@ -334,6 +334,8 @@ func inspectionQuotaLimitReached(identity entities.UsageIdentity, task *RefreshT
 		return kimiInspectionLimitReached(rows)
 	case "xai":
 		return xaiInspectionLimitReached(rows)
+	case "copilot":
+		return copilotInspectionLimitReached(rows)
 	default:
 		return false
 	}
@@ -349,7 +351,7 @@ func inspectionQuotaProvider(identity entities.UsageIdentity, task *RefreshTaskR
 	for _, value := range []string{taskType, identity.Type} {
 		normalized := strings.ToLower(strings.TrimSpace(value))
 		switch normalized {
-		case "antigravity", "codex", "gemini-cli", "claude", "kimi", "kimi-ai", "kimi.ai", "kimi.com", "xai":
+		case "antigravity", "codex", "gemini-cli", "claude", "kimi", "kimi-ai", "kimi.ai", "kimi.com", "xai", "copilot":
 			return normalized
 		}
 	}
@@ -420,6 +422,16 @@ func xaiInspectionLimitReached(rows []QuotaRow) bool {
 			continue
 		}
 		if quotaRowUsedAtLimit(row) {
+			return true
+		}
+	}
+	return false
+}
+
+func copilotInspectionLimitReached(rows []QuotaRow) bool {
+	// Copilot 只以 percent_remaining / limitReached 为耗尽口径，不把可选 counts 的 0 误判为耗尽。
+	for _, row := range rows {
+		if quotaRowLimitReached(row) || quotaRowRemainingFractionAtMost(row, 0) {
 			return true
 		}
 	}

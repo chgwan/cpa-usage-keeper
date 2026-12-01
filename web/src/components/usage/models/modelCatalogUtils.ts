@@ -5,9 +5,9 @@ export const MODEL_CATALOG_PREFERENCES_KEY = 'cpa-usage-keeper-models-preference
 export interface ModelProvider { key: string; label: string; icon?: ProviderBrandIconKey }
 export interface CatalogModel extends AvailableModel { provider: ModelProvider }
 
-const aliases: Record<string, string> = { anthropic: 'claude', google: 'gemini', 'google-ai': 'gemini', 'x-ai': 'xai', 'x.ai': 'xai' }
+const aliases: Record<string, string> = { anthropic: 'claude', 'github-copilot': 'copilot', google: 'gemini', 'google-ai': 'gemini', 'x-ai': 'xai', 'x.ai': 'xai' }
 const labels: Readonly<Record<string, string>> = {
-  antigravity: 'Antigravity', claude: 'Claude', codex: 'Codex', devin: 'Devin', gemini: 'Gemini', kimi: 'Kimi', meta: 'Meta', openai: 'OpenAI', vertex: 'Vertex', xai: 'xAI',
+  antigravity: 'Antigravity', claude: 'Claude', codex: 'Codex', copilot: 'Copilot', devin: 'Devin', gemini: 'Gemini', kimi: 'Kimi', meta: 'Meta', openai: 'OpenAI', vertex: 'Vertex', xai: 'xAI',
   deepseek: 'DeepSeek', muse: 'Muse', qwen: 'Qwen', mistral: 'Mistral', minimax: 'MiniMax', zai: 'Z.ai', 'z.ai': 'Z.ai',
 }
 

@@ -374,6 +374,22 @@ type XAIResult struct {
 	Monthly *XAIBillingPayload `json:"monthly,omitempty"`
 }
 
+type CopilotQuotaSnapshot struct {
+	PercentRemaining float64  `json:"percentRemaining"`
+	QuotaRemaining   *float64 `json:"quotaRemaining,omitempty"`
+	Entitlement      *float64 `json:"entitlement,omitempty"`
+}
+
+type CopilotQuotaPayload struct {
+	CopilotPlan         string                `json:"copilotPlan,omitempty"`
+	QuotaResetAt        string                `json:"quotaResetAt,omitempty"`
+	PremiumInteractions *CopilotQuotaSnapshot `json:"premiumInteractions,omitempty"`
+}
+
+type CopilotResult struct {
+	Quota *CopilotQuotaPayload `json:"quota"`
+}
+
 type ProviderHandler interface {
 	Check(context.Context, ProviderInput) (ProviderOutput, error)
 }

@@ -88,6 +88,15 @@ func (c upstreamResponseRecordingCaller) FetchKimiCredentialMetadata(ctx context
 	return reader.FetchKimiCredentialMetadata(ctx, name)
 }
 
+func (c upstreamResponseRecordingCaller) FetchCopilotGitHubToken(ctx context.Context, name string) (string, error) {
+	reader, ok := c.ManagementClient.(copilotCredentialReader)
+	if !ok {
+		return "", fmt.Errorf("Copilot credential reader is unavailable")
+	}
+	// 凭证下载只转发最小 GitHub OAuth token，不进入上游响应采集器。
+	return reader.FetchCopilotGitHubToken(ctx, name)
+}
+
 func hasUpstreamResponse(response *apicall.Response) bool {
 	return response != nil && (response.StatusCode != 0 || len(response.Header) > 0 || response.BodyText != "" || len(bytes.TrimSpace(response.Body)) > 0)
 }

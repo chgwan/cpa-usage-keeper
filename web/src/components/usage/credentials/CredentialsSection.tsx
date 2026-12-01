@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/Select'
 import { IconInfo, IconGaugeReset, IconRefreshCw, IconSearch, IconSettings, IconShield, IconTrash2 } from '@/components/ui/icons'
 import { PortalTooltip, usePortalTooltip } from '@/components/ui/PortalTooltip'
 import quotaCostIcon from '@/assets/icons/quota-cost.svg'
+import quotaRequestIcon from '@/assets/icons/quota-request.svg'
 import quotaTokenIcon from '@/assets/icons/quota-token.svg'
 import styles from './CredentialSections.module.scss'
 import { formatCredentialTimestamp, type CredentialRow, type DisplayQuota } from './credentialViewModels'
@@ -61,7 +62,7 @@ const RESET_CREDITS_POPOVER_VIEWPORT_MARGIN = 12
 const RESET_CREDITS_POPOVER_OFFSET = 8
 const RESET_CREDITS_POPOVER_MAX_HEIGHT = 360
 // 与后端默认额度处理器一致；品牌图标支持的类型不等于额度接口支持的类型。
-const QUOTA_PROVIDER_TYPES = new Set(['antigravity', 'codex', 'gemini-cli', 'claude', 'kimi', 'xai'])
+const QUOTA_PROVIDER_TYPES = new Set(['antigravity', 'codex', 'copilot', 'gemini-cli', 'claude', 'kimi', 'xai'])
 const CREDENTIAL_EXPIRY_TOOLTIP_SAFE_WIDTH = 300
 const CREDENTIAL_EXPIRY_TOOLTIP_ESTIMATED_HEIGHT = 48
 const CREDENTIAL_EXPIRY_TOOLTIP_OFFSET = 10
@@ -1979,6 +1980,13 @@ export function formatQuotaBillingUsageAriaLabel(t: Translate, billingUsage: Non
   })
 }
 
+export function formatQuotaRequestUsageAriaLabel(t: Translate, requestUsage: NonNullable<DisplayQuota['requestUsage']>): string {
+  return t('usage_stats.credentials_quota_request_usage_aria', {
+    remaining: requestUsage.remaining,
+    limit: requestUsage.limit,
+  })
+}
+
 function QuotaBar({ quota, quotaUsageMode, timeZone, showGroupMetadata = true, tooltipAlignRight = false, compact = false, fullWidth = false }: { quota: DisplayQuota; quotaUsageMode: QuotaUsageMode; timeZone?: string; showGroupMetadata?: boolean; tooltipAlignRight?: boolean; compact?: boolean; fullWidth?: boolean }) {
   const { t } = useTranslation()
   // 条宽使用剩余额度百分比，颜色跟随剩余风险状态从绿到黄到红。
@@ -1988,7 +1996,8 @@ function QuotaBar({ quota, quotaUsageMode, timeZone, showGroupMetadata = true, t
   const resetLabel = quota.resetText ? formatQuotaResetLabel(quota.resetText, timeZone) : ''
   const resetDuration = quota.resetText ? formatQuotaResetDuration(quota.resetText) : ''
   const billingUsage = quota.billingUsage
-  const windowUsage = billingUsage ? undefined : quotaWindowUsageForMode(quota, quotaUsageMode)
+  const requestUsage = quota.requestUsage
+  const windowUsage = billingUsage || requestUsage ? undefined : quotaWindowUsageForMode(quota, quotaUsageMode)
 
   return (
     <div className={`${styles.credentialQuotaBarBlock} ${tooltipAlignRight ? styles.credentialQuotaBarTooltipRight : ''} ${fullWidth ? styles.credentialQuotaWindowFull : ''}`.trim()} data-quota-key={quota.key}>
@@ -2018,6 +2027,14 @@ function QuotaBar({ quota, quotaUsageMode, timeZone, showGroupMetadata = true, t
             <span className={styles.credentialQuotaUsageMetric}>
               <img src={quotaCostIcon} alt="" aria-hidden="true" />
               <span>{formatQuotaBillingUsageText(billingUsage)}</span>
+            </span>
+          </strong>
+        )}
+        {requestUsage && (
+          <strong className={styles.credentialQuotaWindowUsage} aria-label={formatQuotaRequestUsageAriaLabel(t, requestUsage)}>
+            <span className={styles.credentialQuotaUsageMetric}>
+              <img src={quotaRequestIcon} alt="" aria-hidden="true" />
+              <span>{`${requestUsage.remaining} / ${requestUsage.limit}`}</span>
             </span>
           </strong>
         )}

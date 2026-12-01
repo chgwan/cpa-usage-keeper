@@ -37,6 +37,11 @@
   background: #fff;
 }
 
+.providerBrandIconAvatar[data-provider-brand-icon='copilot'] {
+  --provider-brand-icon-avatar-scale: 0.72;
+  background: #000;
+}
+
 .providerBrandIconAvatar[data-provider-brand-icon='deepseek'] {
   --provider-brand-icon-avatar-scale: 0.75;
   background: #4d6bfe;
@@ -93,6 +98,7 @@
 }
 
 .providerBrandIconAvatar[data-provider-brand-icon='claude'] .providerBrandIconAsset,
+.providerBrandIconAvatar[data-provider-brand-icon='copilot'] .providerBrandIconAsset,
 .providerBrandIconAvatar[data-provider-brand-icon='deepseek'] .providerBrandIconAsset,
 .providerBrandIconAvatar[data-provider-brand-icon='devin'] .providerBrandIconAsset,
 .providerBrandIconAvatar[data-provider-brand-icon='meta'] .providerBrandIconAsset,
@@ -118,6 +124,7 @@
   box-shadow: none;
 }
 
+:global([data-theme='dark']) .providerBrandIconAvatar[data-provider-brand-icon='copilot'],
 :global([data-theme='dark']) .providerBrandIconAvatar[data-provider-brand-icon='devin'],
 :global([data-theme='dark']) .providerBrandIconAvatar[data-provider-brand-icon='kimi'],
 :global([data-theme='dark']) .providerBrandIconAvatar[data-provider-brand-icon='openai'],

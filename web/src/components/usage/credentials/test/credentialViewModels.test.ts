@@ -652,4 +652,70 @@ describe('credentialViewModels', () => {
     expect(rows[0].windowCacheReadRate).toBeNull()
     expect('displayQuotas' in rows[0]).toBe(false)
   })
+
+  it('builds Copilot premium request display quotas with counts and percentage-only fallback', () => {
+    const quotas = new Map([
+      ['copilot-with-counts', {
+        id: 'copilot-with-counts',
+        subscription: { provider: 'copilot', plan: 'pro-plus' },
+        quota: [{
+          key: 'premium_interactions',
+          label: 'Monthly',
+          scope: 'summary',
+          metric: 'premium_interactions',
+          remainingFraction: 0.057,
+          remaining: 1150.9,
+          limit: 20000,
+          used: 18849.1,
+          allowed: true,
+          limitReached: false,
+          resetAt: '2026-12-01T00:00:00Z',
+        }],
+      }],
+      ['copilot-percent-only', {
+        id: 'copilot-percent-only',
+        subscription: { provider: 'copilot', plan: 'pro' },
+        quota: [{
+          key: 'premium_interactions',
+          label: 'Monthly',
+          scope: 'summary',
+          metric: 'premium_interactions',
+          remainingFraction: 0.005,
+          allowed: true,
+          limitReached: false,
+        }],
+      }],
+    ])
+
+    const rows = buildCredentialRows([
+      identity({ identity: 'copilot-with-counts', provider: 'copilot', type: 'copilot' }),
+      identity({ identity: 'copilot-percent-only', provider: 'copilot', type: 'copilot' }),
+    ], quotas)
+
+    expect(rows[0].subscriptionBadge).toEqual({
+      kind: 'copilot-pro-plus',
+      labelKey: 'usage_stats.credentials_subscription_copilot_pro_plus',
+    })
+    expect(rows[0].displayQuotas[0]).toMatchObject({
+      key: 'premium_interactions',
+      label: 'Monthly',
+      percent: 5.7,
+      barPercent: 5.7,
+      percentKind: 'remaining',
+      requestUsage: { remaining: '1150.9', limit: '20000' },
+      status: 'danger',
+    })
+
+    expect(rows[1].subscriptionBadge).toEqual({
+      kind: 'copilot-pro',
+      labelKey: 'usage_stats.credentials_subscription_copilot_pro',
+    })
+    expect(rows[1].displayQuotas[0]).toMatchObject({
+      percent: 0.5,
+      barPercent: 0.5,
+      percentKind: 'remaining',
+      status: 'danger',
+    })
+    expect(rows[1].displayQuotas[0].requestUsage).toBeUndefined()
+  })
 })

@@ -1,6 +1,7 @@
 import antigravityIcon from '@/assets/icons/antigravity.svg'
 import claudeIcon from '@/assets/icons/claude.svg'
 import codexIcon from '@/assets/icons/codex.svg'
+import copilotIcon from '@/assets/icons/copilot.svg'
 import deepseekIcon from '@/assets/icons/deepseek.svg'
 import devinIcon from '@/assets/icons/devin.svg'
 import geminiIcon from '@/assets/icons/gemini.svg'
@@ -18,6 +19,7 @@ export const PROVIDER_BRAND_ICON_KEYS = [
   'antigravity',
   'claude',
   'codex',
+  'copilot',
   'deepseek',
   'devin',
   'gemini',
@@ -45,6 +47,8 @@ const providerBrandIconKeyByType: Readonly<Record<string, ProviderBrandIconKey>>
   antigravity: 'antigravity',
   claude: 'claude',
   codex: 'codex',
+  copilot: 'copilot',
+  'github-copilot': 'copilot',
   deepseek: 'deepseek',
   devin: 'devin',
   gemini: 'gemini',
@@ -73,6 +77,7 @@ const providerBrandIconUrlByKey: Readonly<Record<ProviderBrandIconKey, string>> 
   antigravity: antigravityIcon,
   claude: claudeIcon,
   codex: codexIcon,
+  copilot: copilotIcon,
   deepseek: deepseekIcon,
   devin: devinIcon,
   gemini: geminiIcon,

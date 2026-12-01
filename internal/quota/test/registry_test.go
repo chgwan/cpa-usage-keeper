@@ -17,13 +17,14 @@ func TestProviderRegistrySupportsQuotaIdentityTypes(t *testing.T) {
 	registry := quota.NewProviderRegistry(map[string]quota.ProviderHandler{
 		"antigravity": fakeProviderHandler{},
 		"codex":       fakeProviderHandler{},
+		"copilot":     fakeProviderHandler{},
 		"gemini-cli":  fakeProviderHandler{},
 		"claude":      fakeProviderHandler{},
 		"kimi":        fakeProviderHandler{},
 		"xai":         fakeProviderHandler{},
 	})
 
-	for _, identityType := range []string{"antigravity", "codex", "gemini-cli", "claude", "kimi", "xai"} {
+	for _, identityType := range []string{"antigravity", "codex", "copilot", "gemini-cli", "claude", "kimi", "xai"} {
 		if _, ok := registry.Provider(identityType); !ok {
 			t.Fatalf("expected registry to support %q", identityType)
 		}
@@ -33,7 +34,7 @@ func TestProviderRegistrySupportsQuotaIdentityTypes(t *testing.T) {
 func TestDefaultProviderRegistrySupportedTypes(t *testing.T) {
 	registry := quota.NewDefaultProviderRegistry(&recordingManagementCaller{}, quota.DefaultProviderConfigs())
 	for identityType, want := range map[string]bool{
-		"antigravity": true, "codex": true, "gemini-cli": true, "claude": true, "kimi": true, "xai": true,
+		"antigravity": true, "codex": true, "copilot": true, "gemini-cli": true, "claude": true, "kimi": true, "xai": true,
 		"kimi-ai": true, "kimi.ai": true, "kimi.com": true,
 		"kimi-future": false, "kimi.ai-backup": false,
 		"gemini-cli-code-assist": false, "vertex": false,

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ProviderBrandIcon, providerBrandIconKey } from '../ProviderBrandIcon'
 
 describe('ProviderBrandIcon', () => {
-  it.each(['antigravity', 'claude', 'codex', 'deepseek', 'devin', 'gemini', 'kimi', 'meta', 'muse', 'openai', 'qwen', 'vertex', 'xai', 'zai'])(
+  it.each(['antigravity', 'claude', 'codex', 'copilot', 'deepseek', 'devin', 'gemini', 'kimi', 'meta', 'muse', 'openai', 'qwen', 'vertex', 'xai', 'zai'])(
     'renders the shared avatar for %s', (providerType) => {
       expect(providerBrandIconKey(providerType)).toBe(providerType)
       const html = renderToStaticMarkup(<ProviderBrandIcon providerType={providerType} size={30} />)
@@ -13,9 +13,10 @@ describe('ProviderBrandIcon', () => {
     },
   )
 
-  it('normalizes supported Gemini aliases', () => {
+  it('normalizes supported Gemini and Copilot aliases', () => {
     expect(providerBrandIconKey('gemini-cli')).toBe('gemini')
     expect(providerBrandIconKey('gemini-interactions')).toBe('gemini')
+    expect(providerBrandIconKey('github-copilot')).toBe('copilot')
   })
 
   it.each(['kimi', 'kimi-ai', 'kimi.ai', 'kimi.com'])('renders %s with the shared Kimi brand', (providerType) => {
