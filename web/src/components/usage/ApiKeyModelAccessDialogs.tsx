@@ -11,7 +11,10 @@ import type {
   CpaApiKeySettingsItem,
 } from '@/lib/types';
 import { ApiKeyPicker } from './ApiKeyQuotaDialogs';
+import { isWildcardModelPattern, modelPatternMatches } from '@/utils/modelPattern';
 import styles from '@/pages/UsagePage.module.scss';
+
+export { isWildcardModelPattern, modelPatternMatches };
 
 // Mirrors the common family presets offered by LTbinglingfeng/key-model-access Web UI.
 export const COMMON_MODEL_WILDCARDS = [
@@ -25,20 +28,6 @@ export const COMMON_MODEL_WILDCARDS = [
   'glm-*',
   'minimax-*',
 ] as const;
-
-export function isWildcardModelPattern(pattern: string): boolean {
-  return pattern.includes('*') || pattern.includes('?');
-}
-
-// Mirrors key-model-access wildcardMatch: '*' matches any chars including '/', '?' matches 1 char, case-sensitive.
-export function modelPatternMatches(pattern: string, model: string): boolean {
-  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
-  try {
-    return new RegExp(`^${escaped}$`).test(model);
-  } catch {
-    return false;
-  }
-}
 
 export function normalizeModelPatterns(patterns: readonly string[]): string[] {
   const seen = new Set<string>();

@@ -147,6 +147,17 @@
   white-space: nowrap;
 }
 
+.optionBadge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-color) 55%, transparent);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
 .optionSuffix {
   display: inline-flex;
   align-items: center;

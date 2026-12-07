@@ -355,6 +355,35 @@ func applyUsageEventFilterOptionsQuery(query *gorm.DB, filter dto.UsageQueryFilt
 	return applyUsageQueryWindow(query, filter)
 }
 
+func isUsageEventModelGlobPattern(pattern string) bool {
+	return strings.ContainsAny(pattern, "*?")
+}
+
+// usageEventModelPatternToSQLiteGlob translates key-model-access glob syntax ('*' and '?', case-sensitive)
+// into a SQLite GLOB pattern by escaping '[' as literal and collapsing consecutive '*' runs.
+func usageEventModelPatternToSQLiteGlob(pattern string) string {
+	var builder strings.Builder
+	builder.Grow(len(pattern))
+	prevStar := false
+	for _, r := range pattern {
+		if r == '*' {
+			if prevStar {
+				continue
+			}
+			prevStar = true
+			builder.WriteByte('*')
+			continue
+		}
+		prevStar = false
+		if r == '[' {
+			builder.WriteString("[[]")
+			continue
+		}
+		builder.WriteRune(r)
+	}
+	return builder.String()
+}
+
 // Request Event Log 列表第一步：在时间窗口上叠加 model/auth_index/result。
 func applyUsageEventListQuery(query *gorm.DB, filter dto.UsageQueryFilter) *gorm.DB {
 	query = applyUsageQueryWindow(query, filter)
@@ -365,7 +394,11 @@ func applyUsageEventListQuery(query *gorm.DB, filter dto.UsageQueryFilter) *gorm
 		query = query.Where("api_group_key = ?", apiGroupKey)
 	}
 	if model := strings.TrimSpace(filter.Model); model != "" {
-		query = query.Where("model = ?", model)
+		if isUsageEventModelGlobPattern(model) {
+			query = query.Where("model GLOB ?", usageEventModelPatternToSQLiteGlob(model))
+		} else {
+			query = query.Where("model = ?", model)
+		}
 	}
 	if authIndex := strings.TrimSpace(filter.AuthIndex); authIndex != "" {
 		// Source 下拉在 API 层已转换成 auth_index，仓储层只保留真实查询维度。

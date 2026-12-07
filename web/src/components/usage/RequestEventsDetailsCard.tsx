@@ -15,7 +15,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { MainActionButton } from '@/components/ui/MainActionButton';
 import { PortalTooltip, usePortalTooltip } from '@/components/ui/PortalTooltip';
 import { ProviderBrandIcon } from '@/components/ProviderBrandIcon';
-import { Select } from '@/components/ui/Select';
+import { Select, type SelectOption } from '@/components/ui/Select';
+import { isWildcardModelPattern, modelPatternMatches } from '@/utils/modelPattern';
 import {
   IconArrowDownToLine,
   IconArrowUpFromLine,
@@ -114,8 +115,6 @@ const REQUEST_EVENT_CLIENT_IP_DISPLAY_LENGTH = 39;
 const REQUEST_EVENT_X_FORWARDED_FOR_DISPLAY_LENGTH = 48;
 const REQUEST_EVENT_USER_AGENT_DISPLAY_LENGTH = 48;
 const REQUEST_EVENT_INTEGER_FORMATTER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
-
-type SelectOption = { value: string; label: string };
 
 export type RequestEventExportFormat = 'csv' | 'json';
 
@@ -1019,7 +1018,23 @@ export function RequestEventsDetailsCard({
     handleRequestEventsTooltipMouseLeave,
   ]);
 
+  const wildcardBadge = t('usage_stats.request_events_model_wildcard');
+
   const modelOptions = useMemo(() => {
+    if (
+      modelFilter !== ALL_FILTER &&
+      isWildcardModelPattern(modelFilter) &&
+      !backendModelOptions.includes(modelFilter)
+    ) {
+      const sortedConcreteModels = [...backendModelOptions]
+        .sort(compareModelNames)
+        .map((model) => ({ value: model, label: model }));
+      return [
+        { value: ALL_FILTER, label: t('usage_stats.filter_all') },
+        { value: modelFilter, label: modelFilter, badge: wildcardBadge },
+        ...sortedConcreteModels,
+      ];
+    }
     const options = appendSelectedOption(
       backendModelOptions.map((model) => ({ value: model, label: model })),
       modelFilter,
@@ -1028,7 +1043,34 @@ export function RequestEventsDetailsCard({
       { value: ALL_FILTER, label: t('usage_stats.filter_all') },
       ...options,
     ];
-  }, [backendModelOptions, modelFilter, t]);
+  }, [backendModelOptions, modelFilter, t, wildcardBadge]);
+
+  const filterModelOptions = useCallback(
+    (options: ReadonlyArray<SelectOption>, rawQuery: string): ReadonlyArray<SelectOption> => {
+      const trimmed = rawQuery.trim();
+      if (!trimmed) {
+        return options;
+      }
+      if (!isWildcardModelPattern(trimmed)) {
+        const lowerQuery = trimmed.toLowerCase();
+        return options.filter((option) => option.label.toLowerCase().includes(lowerQuery));
+      }
+      const wildcardOption: SelectOption = {
+        value: trimmed,
+        label: trimmed,
+        badge: wildcardBadge,
+      };
+      const matchingModels = options.filter(
+        (option) =>
+          option.value !== ALL_FILTER &&
+          option.value !== trimmed &&
+          !isWildcardModelPattern(option.value) &&
+          modelPatternMatches(trimmed, option.value),
+      );
+      return [wildcardOption, ...matchingModels];
+    },
+    [wildcardBadge],
+  );
 
   const sourceOptions = useMemo(() => {
     const options = [
@@ -1431,7 +1473,9 @@ export function RequestEventsDetailsCard({
                 search={{
                   placeholder: t('usage_stats.request_events_search_model'),
                   noResultsText: t('usage_stats.request_events_no_matching_models'),
+                  filterOptions: filterModelOptions,
                 }}
+                dropdownMinWidth={220}
                 className={`${styles.requestEventsSelect} ${styles.usagePillControl}`}
                 ariaLabel={t('usage_stats.request_events_filter_model')}
                 fullWidth={false}

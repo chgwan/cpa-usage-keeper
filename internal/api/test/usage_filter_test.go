@@ -5,6 +5,8 @@ import (
 	servicedto "cpa-usage-keeper/internal/service/dto"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 	_ "unsafe"
@@ -284,6 +286,47 @@ func TestParseUsageFilterQueryRejectsInvalidEventsPagination(t *testing.T) {
 		if _, err := parseUsageFilterQuery(req, time.Date(2026, 4, 22, 12, 0, 0, 0, time.UTC)); err == nil {
 			t.Fatalf("expected pagination error for %s", path)
 		}
+	}
+}
+
+func TestParseUsageFilterQueryModelGlobValidation(t *testing.T) {
+	anchor := time.Date(2026, 4, 22, 12, 0, 0, 0, time.UTC)
+
+	for _, tc := range []struct {
+		raw  string
+		want string
+	}{
+		{raw: "claude-*", want: "claude-*"},
+		{raw: " gpt-5.? ", want: "gpt-5.?"},
+		{raw: "*", want: "*"},
+		{raw: "claude-**", want: "claude-**"},
+		{raw: "a*b*c*d*e*f*g*h*i*j*k*l*m*n*o*p*q", want: "a*b*c*d*e*f*g*h*i*j*k*l*m*n*o*p*q"},
+	} {
+		req := httptest.NewRequest("GET", "/api/v1/usage/events?range=24h&model="+url.QueryEscape(tc.raw), nil)
+		filter, err := parseUsageFilterQuery(req, anchor)
+		if err != nil {
+			t.Fatalf("expected %q to succeed, got %v", tc.raw, err)
+		}
+		if filter.Model != tc.want {
+			t.Fatalf("expected %q, got %q", tc.want, filter.Model)
+		}
+	}
+
+	invalidPatterns := []struct {
+		name string
+		path string
+	}{
+		{name: "control char", path: "/api/v1/usage/events?range=24h&model=claude-%00*"},
+		{name: "too long", path: "/api/v1/usage/events?range=24h&model=" + strings.Repeat("a", 257)},
+		{name: "too many wildcards", path: "/api/v1/usage/events?range=24h&model=" + strings.Repeat("a*", 17)},
+	}
+	for _, tc := range invalidPatterns {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", tc.path, nil)
+			if _, err := parseUsageFilterQuery(req, anchor); err == nil {
+				t.Fatalf("expected validation error for %s", tc.name)
+			}
+		})
 	}
 }
 

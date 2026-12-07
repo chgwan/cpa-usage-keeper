@@ -570,6 +570,28 @@ describe('UsagePage request event filters', () => {
       result: 'success',
     });
   });
+
+  it('preserves wildcard model filters even when backend options do not contain the literal pattern', () => {
+    for (const pattern of ['claude-*', 'gpt-5.?', 'o3-*']) {
+      const next = sanitizeRequestEventFilters(
+        {
+          model: pattern,
+          source: 'authidx-source-a',
+          result: 'all',
+        },
+        {
+          models: ['claude-sonnet', 'gpt-5'],
+          sources: [{ value: 'authidx-source-a', label: 'authidx-source-a' }],
+        },
+      );
+
+      expect(next).toEqual({
+        model: pattern,
+        source: 'authidx-source-a',
+        result: '__all__',
+      });
+    }
+  });
 });
 
 describe('UsagePage request event preferences', () => {

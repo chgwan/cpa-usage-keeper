@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"cpa-usage-keeper/internal/entities"
 	servicedto "cpa-usage-keeper/internal/service/dto"
@@ -21,7 +22,11 @@ var allowedUsageEventsPageSizes = map[int]struct{}{
 	100: {},
 }
 
-const usageEventsCustomDayRangeMaxDays = 90
+const (
+	usageEventsCustomDayRangeMaxDays = 90
+	usageEventsMaxModelFilterLength  = 256
+	usageEventsMaxModelWildcards     = 16
+)
 
 func writeUsageFilterParseError(c *gin.Context, err error) {
 	status := http.StatusBadRequest
@@ -222,7 +227,11 @@ func parseUsageFilterQueryWithLatestIdentity(req *http.Request, anchor time.Time
 		filter.Page = 1
 		filter.Offset = 0
 	}
-	filter.Model = strings.TrimSpace(query.Get("model"))
+	modelFilter, err := parseUsageEventsModelFilter(query.Get("model"))
+	if err != nil {
+		return servicedto.UsageFilter{}, err
+	}
+	filter.Model = modelFilter
 	// Request Events 前端参数仍叫 source，但它的值是 usage identity；路由层会转换成 auth_index 查询。
 	filter.Source = strings.TrimSpace(query.Get("source"))
 	filter.AuthIndex = strings.TrimSpace(query.Get("auth_index"))
@@ -268,6 +277,43 @@ func parseUsageEventsAuthType(rawValue string) (string, error) {
 	default:
 		return "", fmt.Errorf("auth_type must be 1 or 2")
 	}
+}
+
+func parseUsageEventsModelFilter(rawValue string) (string, error) {
+	model := strings.TrimSpace(rawValue)
+	if model == "" {
+		return "", nil
+	}
+	if len([]rune(model)) > usageEventsMaxModelFilterLength {
+		return "", fmt.Errorf("model filter is too long")
+	}
+	for _, r := range model {
+		if unicode.IsControl(r) {
+			return "", fmt.Errorf("invalid model filter")
+		}
+	}
+	if strings.ContainsAny(model, "*?") {
+		wildcards := 0
+		prevStar := false
+		for _, r := range model {
+			switch r {
+			case '*':
+				if !prevStar {
+					wildcards++
+					prevStar = true
+				}
+			case '?':
+				wildcards++
+				prevStar = false
+			default:
+				prevStar = false
+			}
+		}
+		if wildcards > usageEventsMaxModelWildcards {
+			return "", fmt.Errorf("model pattern has too many wildcards")
+		}
+	}
+	return model, nil
 }
 
 func parseUsageRealtimeFilterQuery(req *http.Request, anchor time.Time) (servicedto.UsageFilter, error) {

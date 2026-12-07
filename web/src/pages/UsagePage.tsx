@@ -26,6 +26,7 @@ import { buildCredentialProviderSearch } from '@/components/usage/credentials/cr
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useThemeStore } from '@/stores';
+import { isWildcardModelPattern } from '@/utils/modelPattern';
 import {
   StatCards,
   RecentActivityPanel,
@@ -532,7 +533,7 @@ export const sanitizeRequestEventFilters = (
     };
   }
 
-  const model = filters.model === ALL_REQUEST_EVENTS_FILTER || options.models.includes(filters.model)
+  const model = filters.model === ALL_REQUEST_EVENTS_FILTER || isWildcardModelPattern(filters.model) || options.models.includes(filters.model)
     ? filters.model
     : ALL_REQUEST_EVENTS_FILTER;
   const source = filters.source === ALL_REQUEST_EVENTS_FILTER || options.sources.some((option) => option.value === filters.source)

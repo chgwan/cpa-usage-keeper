@@ -306,3 +306,64 @@ it('follows its anchor when layout moves it without resizing the trigger or view
     vi.restoreAllMocks();
   }
 });
+
+it('supports custom search.filterOptions with option badges and commits custom options on touch', async () => {
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+    const media = matchMedia(query);
+    Object.defineProperty(media, 'matches', { value: query === '(pointer: coarse)' });
+    return media;
+  });
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const onChange = vi.fn();
+  try {
+    await act(async () => root.render(
+      <Select
+        value="claude-sonnet"
+        ariaLabel="Model"
+        options={[
+          { value: 'claude-sonnet', label: 'claude-sonnet' },
+          { value: 'gpt-5', label: 'gpt-5' },
+        ]}
+        search={{
+          placeholder: 'Search or claude-*',
+          noResultsText: 'No models',
+          filterOptions: (options, query) => {
+            const trimmed = query.trim();
+            if (!trimmed) return options;
+            if (trimmed.includes('*')) {
+              return [
+                { value: trimmed, label: trimmed, badge: 'Wildcard' },
+                ...options.filter((option) => option.value.startsWith(trimmed.slice(0, -1))),
+              ];
+            }
+            return options.filter((option) => option.label.includes(trimmed));
+          },
+        }}
+        onChange={onChange}
+      />,
+    ));
+
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="Model"]')!;
+    await act(async () => trigger.click());
+    const searchInput = document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    await act(async () => {
+      searchInput.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(searchInput, 'claude-*');
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const options = document.querySelectorAll<HTMLButtonElement>('[role="option"]');
+    expect(Array.from(options, (option) => option.textContent)).toEqual(['claude-*Wildcard', 'claude-sonnet']);
+    expect(searchInput.getAttribute('aria-activedescendant')).toBe(options[0].id);
+
+    await act(async () => searchInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('claude-*');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  }
+});

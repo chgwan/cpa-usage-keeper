@@ -382,3 +382,95 @@ func TestListUsageEventFilterOptionsWithFilterReturnsStableModels(t *testing.T) 
 		t.Fatalf("expected stable model options, got %+v", options.Models)
 	}
 }
+
+func TestUsageEventsModelGlobFilterMatchesAcrossListAndStream(t *testing.T) {
+	db := openTestDatabase(t)
+	base := time.Date(2026, 4, 16, 9, 0, 0, 0, time.UTC)
+	models := []string{
+		"claude-opus-5",
+		"claude-fable",
+		"anthropic/claude-opus-5",
+		"gpt-5",
+		"gpt-5.1",
+		"gpt-5.10",
+		"claude-[12]-a",
+		"claude-1-a",
+		"model_100%x",
+		"modelX100abc",
+	}
+	events := make([]entities.UsageEvent, 0, len(models))
+	for index, model := range models {
+		events = append(events, entities.UsageEvent{
+			EventKey:  "glob-event-" + string(rune('a'+index)),
+			Model:     model,
+			Timestamp: base.Add(time.Duration(index) * time.Minute),
+		})
+	}
+	if _, _, err := InsertUsageEvents(db, requestEventFixtureWithZeroFees(events)); err != nil {
+		t.Fatalf("InsertUsageEvents returned error: %v", err)
+	}
+
+	collectModels := func(rows []dto.UsageEventRecord) []string {
+		out := make([]string, 0, len(rows))
+		for _, row := range rows {
+			out = append(out, row.Model)
+		}
+		return out
+	}
+
+	cases := []struct {
+		pattern string
+		want    []string
+	}{
+		{
+			pattern: "claude-*",
+			want:    []string{"claude-1-a", "claude-[12]-a", "claude-fable", "claude-opus-5"},
+		},
+		{
+			pattern: "*claude*",
+			want:    []string{"claude-1-a", "claude-[12]-a", "anthropic/claude-opus-5", "claude-fable", "claude-opus-5"},
+		},
+		{
+			pattern: "gpt-5.?",
+			want:    []string{"gpt-5.1"},
+		},
+		{
+			pattern: "Claude-*",
+			want:    []string{},
+		},
+		{
+			pattern: "claude-**",
+			want:    []string{"claude-1-a", "claude-[12]-a", "claude-fable", "claude-opus-5"},
+		},
+		{
+			pattern: "claude-[12]*",
+			want:    []string{"claude-[12]-a"},
+		},
+		{
+			pattern: "model_100%*",
+			want:    []string{"model_100%x"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.pattern, func(t *testing.T) {
+			page, err := ListUsageEventsWithFilter(db, dto.UsageQueryFilter{Page: 1, PageSize: 50, Model: tc.pattern}, emptyPricingSnapshotForTest())
+			if err != nil {
+				t.Fatalf("ListUsageEventsWithFilter returned error: %v", err)
+			}
+			gotList := collectModels(page.Events)
+			if int(page.TotalCount) != len(tc.want) || !slices.Equal(gotList, tc.want) {
+				t.Fatalf("list mismatch for %q: got=%v total=%d want=%v", tc.pattern, gotList, page.TotalCount, tc.want)
+			}
+
+			streamed, err := collectRequestEventsForTest(db, dto.UsageQueryFilter{Model: tc.pattern}, emptyPricingSnapshotForTest())
+			if err != nil {
+				t.Fatalf("StreamUsageEventsWithFilter returned error: %v", err)
+			}
+			gotStream := collectModels(streamed)
+			if !slices.Equal(gotStream, tc.want) {
+				t.Fatalf("stream mismatch for %q: got=%v want=%v", tc.pattern, gotStream, tc.want)
+			}
+		})
+	}
+}

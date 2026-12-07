@@ -226,3 +226,124 @@ describe('RequestEventsDetailsCard model search', () => {
     expect(onModelFilterChange).not.toHaveBeenCalled();
   });
 });
+
+describe('RequestEventsDetailsCard model glob filter', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const onModelFilterChange = vi.fn();
+  const globModelOptions = ['claude-opus-5', 'claude-fable', 'claude-sonnet-4', 'gpt-5', 'gpt-5-mini'];
+
+  const renderCard = async (initialModel = 'claude-sonnet-4', modelOptions = globModelOptions) => {
+    function TestCard() {
+      const [modelFilter, setModelFilter] = React.useState(initialModel);
+      return <RequestEventsTestCard
+        events={[]}
+        modelOptions={modelOptions}
+        modelFilter={modelFilter}
+        onModelFilterChange={(model) => {
+          onModelFilterChange(model);
+          setModelFilter(model);
+        }}
+      />;
+    }
+    await act(async () => root.render(<TestCard />));
+  };
+
+  beforeEach(async () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    await i18n.changeLanguage('en');
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    vi.clearAllMocks();
+  });
+
+  const input = () => container.querySelector<HTMLInputElement>('input[role="combobox"][aria-label="Model"]')!;
+  const listboxOptions = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[role="listbox"][aria-label="Model"] [role="option"]'));
+  const optionLabels = () => listboxOptions().map((node) => node.querySelector('span')?.textContent ?? node.textContent);
+  const openInput = async () => {
+    await act(async () => input().focus());
+    await act(async () => input().click());
+  };
+  const typeQuery = async (query: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(), query);
+      input().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+
+  it('offers the wildcard pattern first with matching concrete models and commits on Enter', async () => {
+    await renderCard('claude-sonnet-4');
+    await openInput();
+    await typeQuery(' claude-* ');
+
+    expect(optionLabels()).toEqual(['claude-*', 'claude-fable', 'claude-opus-5', 'claude-sonnet-4']);
+    expect(listboxOptions()[0].textContent).toContain('Wildcard');
+    expect(document.getElementById(input().getAttribute('aria-activedescendant')!)).toBe(listboxOptions()[0]);
+
+    await act(async () => input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(onModelFilterChange).toHaveBeenCalledExactlyOnceWith('claude-*');
+    expect(input().value).toBe('claude-*');
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('offers and commits wildcard patterns matching zero known models', async () => {
+    await renderCard('gpt-5');
+    await openInput();
+    await typeQuery('o3-*');
+
+    expect(optionLabels()).toEqual(['o3-*']);
+    expect(listboxOptions()[0].textContent).toContain('Wildcard');
+
+    await act(async () => input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(onModelFilterChange).toHaveBeenCalledExactlyOnceWith('o3-*');
+    expect(input().value).toBe('o3-*');
+  });
+
+  it('does not duplicate the wildcard option when typing the already-selected pattern', async () => {
+    await renderCard('claude-*');
+    await openInput();
+    await typeQuery('claude-*');
+
+    expect(optionLabels()).toEqual(['claude-*', 'claude-fable', 'claude-opus-5', 'claude-sonnet-4']);
+  });
+
+  it('allows selecting a concrete matched model while previewing a glob pattern', async () => {
+    await renderCard('gpt-5');
+    await openInput();
+    await typeQuery('claude-*');
+
+    await act(async () => listboxOptions()[1].click());
+    expect(onModelFilterChange).toHaveBeenCalledExactlyOnceWith('claude-fable');
+    expect(input().value).toBe('claude-fable');
+  });
+
+  it('supports single-character ? glob patterns', async () => {
+    await renderCard('gpt-5', ['gpt-5', 'gpt-5-mini', 'gpt-5-nano']);
+    await openInput();
+    await typeQuery('gpt-5-????');
+
+    expect(optionLabels()).toEqual(['gpt-5-????', 'gpt-5-mini', 'gpt-5-nano']);
+    await act(async () => input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(onModelFilterChange).toHaveBeenCalledExactlyOnceWith('gpt-5-????');
+  });
+
+  it('reopens with selected wildcard right after All and restores on Escape', async () => {
+    await renderCard('claude-*');
+    await openInput();
+
+    expect(optionLabels()).toEqual(['All', 'claude-*', 'gpt-5', 'gpt-5-mini', 'claude-fable', 'claude-opus-5', 'claude-sonnet-4']);
+    expect(listboxOptions()[1].getAttribute('aria-selected')).toBe('true');
+    expect(listboxOptions()[1].textContent).toContain('Wildcard');
+
+    await typeQuery('o3-*');
+    await act(async () => input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(input().value).toBe('claude-*');
+    expect(input().getAttribute('aria-expanded')).toBe('false');
+  });
+});

@@ -19,6 +19,7 @@ export interface SelectOption {
   value: string;
   label: string;
   triggerLabel?: string;
+  badge?: string;
   suffix?: ReactNode;
   suffixAriaLabel?: string;
   disabled?: boolean;
@@ -47,6 +48,7 @@ interface SelectProps {
   search?: {
     placeholder: string;
     noResultsText: string;
+    filterOptions?: (options: ReadonlyArray<SelectOption>, query: string) => ReadonlyArray<SelectOption>;
   };
 }
 
@@ -161,10 +163,13 @@ export function Select({
   const touch = useMediaQuery('(pointer: coarse)');
   const touchSearch = searchable && touch;
   // 搜索只缩小候选项，提交选择后才更新调用方的筛选值。
+  const customFilterOptions = search?.filterOptions;
   const visibleOptions = useMemo(() => {
-    const query = searchable ? searchQuery.trim().toLowerCase() : '';
+    if (!searchable) return options;
+    if (customFilterOptions) return customFilterOptions(options, searchQuery);
+    const query = searchQuery.trim().toLowerCase();
     return query ? options.filter((option) => option.label.toLowerCase().includes(query)) : options;
-  }, [options, searchable, searchQuery]);
+  }, [customFilterOptions, options, searchable, searchQuery]);
   const openDropdown = useCallback(() => {
     shouldScrollHighlightRef.current = true;
     setSearchQuery('');
@@ -191,10 +196,11 @@ export function Select({
   const selectedIndex = useMemo(() => options.findIndex((option) => option.value === value), [options, value]);
   const visibleSelectedIndex = visibleOptions.findIndex((option) => option.value === value);
   const firstEnabledIndex = visibleOptions.findIndex((option) => !option.disabled);
+  const preferFirstMatch = searchable && searchQuery.trim() !== '';
   const resolvedHighlightedIndex =
     highlightedIndex >= 0 && visibleOptions[highlightedIndex] && !visibleOptions[highlightedIndex].disabled
       ? highlightedIndex
-      : visibleSelectedIndex >= 0 && !visibleOptions[visibleSelectedIndex]?.disabled
+      : !preferFirstMatch && visibleSelectedIndex >= 0 && !visibleOptions[visibleSelectedIndex]?.disabled
         ? visibleSelectedIndex
         : firstEnabledIndex;
   const selected = selectedIndex >= 0 ? options[selectedIndex] : selectedOption?.value === value ? selectedOption : undefined;
@@ -342,6 +348,7 @@ export function Select({
         onClick={opt.disabled ? undefined : () => commitSelection(index)}
       >
         <span className={styles.optionLabel}>{opt.label}</span>
+        {opt.badge ? <span className={styles.optionBadge}>{opt.badge}</span> : null}
         {opt.suffix ? (
           <span className={styles.optionSuffix} aria-label={opt.suffixAriaLabel}>
             {opt.suffix}
