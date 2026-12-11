@@ -17,7 +17,7 @@ import {
   type QuotaPolicyUpdateRequest,
   type QuotaResetRequest,
 } from './ApiKeyQuotaDialogs';
-import styles from '@/pages/UsagePage.module.scss';
+import styles from './ApiKeySettingsCard.module.scss';
 
 export interface ApiKeyManageDialogProps {
   item: CpaApiKeySettingsItem;

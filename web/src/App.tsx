@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import './index.css';
 import './App.css';
 import './embed/cpamcEmbed.css';
 import { ApiError, appPath, clearEmbedSessionToken, getSession, login, loginWithCPAAPIKey, startOIDCLogin, TOTP_CODE_REQUIRED_ERROR } from './lib/api';
@@ -9,6 +8,7 @@ import { AppFooter } from './components/AppFooter';
 import { isKeyViewerPath, type KeyViewerPath } from './features/key-viewer';
 import { KeyAnalysisPage } from './pages/KeyAnalysisPage';
 import { KeyOverviewPage } from './pages/KeyOverviewPage';
+import { useFirstRevealRegistry } from './components/usage/FirstRevealMotion';
 import { LoginBackdrop, LoginPage } from './pages/LoginPage';
 import { UsagePage } from './pages/UsagePage';
 import { cpamcEmbedSearch, isCPAMCEmbed } from './embed/cpamcEmbed';
@@ -75,15 +75,18 @@ function App() {
   const [submitting, setSubmitting] = useState(false);
   const [oidcLoginEnabled, setOIDCLoginEnabled] = useState(false);
   const clearUsageStats = useUsageStatsStore((state) => state.clearUsageStats);
+  const keyViewerFirstRevealRegistry = useFirstRevealRegistry();
+  const resetKeyViewerFirstReveal = keyViewerFirstRevealRegistry.reset;
   const isEmbeddedInCPAMC = isCPAMCEmbed();
 
   const clearSession = useCallback(() => {
     clearEmbedSessionToken();
     clearUsageStats();
+    resetKeyViewerFirstReveal();
     setAuthState('unauthenticated');
     setAuthRole(null);
     setSessionAPIKey(undefined);
-  }, [clearUsageStats]);
+  }, [clearUsageStats, resetKeyViewerFirstReveal]);
 
   const applySession = useCallback((session: Awaited<ReturnType<typeof getSession>>) => {
     setOIDCLoginEnabled(Boolean(session.oidc_login_enabled));
@@ -142,10 +145,10 @@ function App() {
         return;
       }
       const currentPath = stripAppBasePath(window.location.pathname, window.__APP_BASE_PATH__) ?? '/';
-      const targetPath = getRoleTargetPath(session.role ?? 'admin', currentPath);
+      const targetPath = getRoleTargetPath(session.role ?? 'admin', currentPath, isEmbeddedInCPAMC);
       // 管理员凭据直达链接需跨登录保留；发生角色或路由重定向时仍只携带嵌入标记。
-      const keepCredentialSearch = targetPath === currentPath && (targetPath === '/credentials' || targetPath === '/ai-provider');
-      const suffix = keepCredentialSearch ? window.location.search + window.location.hash : cpamcEmbedSearch();
+      const keepSearch = targetPath === currentPath && (targetPath === '/credentials' || targetPath === '/ai-provider' || targetPath === '/ranking');
+      const suffix = keepSearch ? window.location.search + window.location.hash : cpamcEmbedSearch();
       window.history.replaceState(null, '', appPath(targetPath) + suffix);
     } catch (error) {
       switch (resolveAdminLoginError(error)) {
@@ -167,7 +170,7 @@ function App() {
     } finally {
       setSubmitting(false);
     }
-  }, [clearSession, loadSession]);
+  }, [clearSession, isEmbeddedInCPAMC, loadSession]);
 
   const handleAPIKeyLogin = useCallback(async (apiKey: string) => {
     setSubmitting(true);
@@ -181,7 +184,7 @@ function App() {
         return;
       }
       const currentPath = stripAppBasePath(window.location.pathname, window.__APP_BASE_PATH__) ?? '/';
-      const targetPath = getRoleTargetPath(session.role, currentPath) as KeyViewerPath;
+      const targetPath = getRoleTargetPath(session.role, currentPath, isEmbeddedInCPAMC) as KeyViewerPath;
       setKeyViewerPath(targetPath);
       window.history.replaceState(null, '', appPath(targetPath) + cpamcEmbedSearch());
     } catch (error) {
@@ -196,7 +199,7 @@ function App() {
     } finally {
       setSubmitting(false);
     }
-  }, [clearSession, loadSession, t]);
+  }, [clearSession, isEmbeddedInCPAMC, loadSession, t]);
 
   const handleOIDCLogin = useCallback(async () => {
     setSubmitting(true);
@@ -226,9 +229,9 @@ function App() {
   } else if (authState === 'unauthenticated') {
     page = <LoginPage loading={submitting} totpRequired={totpRequired} oidcEnabled={oidcLoginEnabled && !isEmbeddedInCPAMC} onOIDCLogin={handleOIDCLogin} adminError={adminLoginErrorKey ? t(adminLoginErrorKey) : ''} apiKeyError={apiKeyLoginError} onPasswordSubmit={handlePasswordLogin} onAPIKeySubmit={handleAPIKeyLogin} />;
   } else if (authRole === 'api_key_viewer') {
-    page = keyViewerPath === '/key-analysis'
-      ? <KeyAnalysisPage apiKey={sessionAPIKey} onNavigate={handleKeyViewerNavigate} onAuthRequired={clearSession} />
-      : <KeyOverviewPage page={keyViewerPath === '/key-realtime' ? 'realtime' : 'overview'} apiKey={sessionAPIKey} onNavigate={handleKeyViewerNavigate} onAuthRequired={clearSession} />;
+    const viewerProps = { apiKey: sessionAPIKey, onNavigate: handleKeyViewerNavigate, onAuthRequired: clearSession };
+    page = keyViewerPath === '/key-analysis' ? <KeyAnalysisPage {...viewerProps} />
+      : <KeyOverviewPage page={keyViewerPath === '/key-realtime' ? 'realtime' : 'overview'} firstRevealRegistry={keyViewerFirstRevealRegistry} {...viewerProps} />;
   } else {
     page = <UsagePage onAuthRequired={clearSession} />;
   }

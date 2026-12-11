@@ -1,0 +1,1637 @@
+@use '../../styles/variables' as *;
+@use '../../styles/mixins' as *;
+@use '../../styles/menu';
+
+.hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+  padding: 16px;
+}
+
+.detailsFixedCard {
+  display: flex;
+  flex-direction: column;
+  height: 520px;
+  overflow: hidden;
+  overflow: clip;
+
+  @include mobile {
+    height: 420px;
+  }
+}
+
+.usagePillControl {
+  min-height: 40px;
+  border-radius: 999px;
+  border-color: var(--border-color);
+  background: color-mix(in srgb, var(--bg-primary) 86%, transparent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+
+  &:focus,
+  &:focus-visible {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba($primary-color, 0.14);
+    outline: none;
+  }
+}
+
+.apiKeyCompactField {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.apiKeyAdjustAmountField {
+  flex: 1 1 120px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.apiKeyModelCustomField {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.apiKeyVisibilityToggle {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-color: color-mix(in srgb, var(--border-color) 70%, transparent);
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--bg-primary) 80%, transparent);
+  box-shadow: none;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.apiKeySortToggle {
+  flex-shrink: 0;
+  width: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+
+  > span {
+    gap: 4px;
+  }
+}
+
+// 排序字段与正/倒序按钮成对出现，窄屏折行时不拆散到两行。
+.apiKeySortControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.apiKeySortMenu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.apiKeySortDropdown {
+  @include menu.surface;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 2020;
+  width: max-content;
+  min-width: 124px;
+  max-width: calc(100vw - 48px);
+
+  button { @include menu.item; }
+
+  button[aria-checked='true'] {
+    color: var(--primary-color);
+    font-weight: 700;
+  }
+}
+
+.apiKeyVisibilityToggleActive {
+  border-color: color-mix(in srgb, var(--primary-color) 42%, var(--border-color));
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, var(--bg-primary));
+}
+
+.apiKeySettingsBody[data-scroll-boundary-contained='true'] {
+  overscroll-behavior-y: contain;
+}
+
+.apiKeySettingsCard:global(.card) {
+  height: auto;
+  min-height: auto;
+  overflow: visible;
+}
+
+.apiKeySettingsExpandedOverlay {
+  position: fixed;
+  inset: 0;
+  // 低于 $z-modal，让卡片内的新建 / 揭示 / 确认弹窗仍叠在展开卡片之上。
+  z-index: $z-modal - 10;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 32px;
+  background: rgba(0, 0, 0, 0.35);
+  overscroll-behavior: contain;
+
+  @include mobile {
+    padding: 8px;
+  }
+}
+
+.apiKeySettingsCard.apiKeySettingsCardExpanded:global(.card) {
+  display: flex;
+  flex-direction: column;
+  width: min(1280px, 100%);
+  height: 100%;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+
+  .apiKeySettingsBody {
+    flex: 1 1 auto;
+    max-height: none;
+  }
+}
+
+.apiKeySettingsBody {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 12px;
+  max-height: var(--settings-list-scroll-height);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.apiKeySettingsList {
+  display: grid;
+  gap: 10px;
+  // 单列布局：每行占满整卡宽度，行内动作按钮全部直接平铺展示。
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.apiKeySettingsItem {
+  // 别名输入与操作按钮按内容占宽靠右，剩余宽度留给 key 与限额展示列。
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  border-radius: 20px;
+  background:
+    radial-gradient(360px 120px at 0% 0%, rgba($primary-color, 0.08), transparent 62%),
+    color-mix(in srgb, var(--bg-secondary) 72%, transparent);
+}
+
+.apiKeySettingsSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.apiKeySettingsNameRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 32px;
+}
+
+.apiKeySettingsName {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  word-break: break-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+// 行内打开管理面板的按钮：外观维持原来纯文本展示，只补一个可聚焦/可点击的 hover 态。
+.apiKeySettingsManageOpen {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+
+  &:hover .apiKeySettingsName {
+    color: var(--primary-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
+.apiKeySettingsCopyIconButton {
+  appearance: none;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--primary-color) 54%, transparent);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+}
+
+.apiKeySettingsCopyIconButtonCopied {
+  color: var(--success-color);
+}
+
+.apiKeySettingsMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.apiKeySettingsForm {
+  // 别名标签占一行，输入框与操作按钮合并到同一行；空间不足时按钮换行兜底。
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.apiKeyAliasField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  // 别名通常很短：桌面端固定较窄宽度，不再吃满整行。
+  flex: 0 1 200px;
+  width: 200px;
+  min-width: 0;
+}
+
+.apiKeyFieldLabel,
+.apiKeyAliasLabel {
+  padding-left: 10px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.apiKeyAliasInput {
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.apiKeySettingsActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  align-self: flex-end;
+  // 按钮按内容占宽并与输入框同行；空间不足时不换行，改为横向滚动滑块。
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  // 细滚动条，保证滑块可见可发现。
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+  min-width: 0;
+
+  &::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--border-color) 70%, transparent);
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+.apiKeySettingsSaveButton {
+  min-width: 68px;
+  justify-content: center;
+}
+
+// 平板或窄桌面窗口下标题与操作按钮放不下同一行时自然折行，避免挤压排序按钮文字。
+.apiKeySettingsCard :global(.keeper-card-title-track) {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.apiKeySettingsHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.apiKeyCreateButton {
+  justify-content: center;
+}
+
+.apiKeyBadgesRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.apiKeyBadge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  border-radius: $radius-full;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--bg-primary) 82%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.apiKeyModelAccessBadge {
+  color: var(--primary-color);
+  border-color: color-mix(in srgb, var(--primary-color) 42%, var(--border-color));
+  background: color-mix(in srgb, var(--primary-color) 10%, var(--bg-primary));
+  cursor: help;
+}
+
+.apiKeyBadgeBreached {
+  color: var(--danger-badge-text, #991b1b);
+  background: var(--danger-badge-bg, #fee2e2);
+  border-color: var(--danger-badge-border, #fca5a5);
+}
+
+.apiKeyQuotaBar {
+  width: 100%;
+  max-width: 220px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-color) 62%, transparent);
+}
+
+.apiKeyQuotaWindows {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  // 260px 装不下"用量 / 限额 · temp 徽章"整行，逼着徽章在金额中间断行；
+  // 放宽到桌面端能容纳最长 fixture 行（如 "$500.1234 / $999.9999 · temp +$599.99"）的宽度。
+  max-width: 420px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.apiKeyQuotaWindow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.apiKeyQuotaWindowLabel {
+  font-weight: 600;
+}
+
+.apiKeyQuotaWindowValue {
+  // 临时调整徽章让这一列变长；原先 nowrap + ellipsis 会把徽章金额直接截断成不可读的 "..."，
+  // 改成允许换行，保证金额本身永远完整可见。
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.apiKeyQuotaWindowPercent {
+  font-variant-numeric: tabular-nums;
+}
+
+.apiKeyQuotaWindowBreached {
+  color: var(--danger-color, #ef4444);
+}
+
+.apiKeyQuotaBarFill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--primary-color) 72%, var(--bg-primary)), var(--primary-color));
+  transition: width 0.2s ease;
+}
+
+.apiKeyQuotaBarBreached {
+  background: color-mix(in srgb, var(--danger-color, #ef4444) 18%, transparent);
+
+  .apiKeyQuotaBarFill {
+    background: var(--danger-color, #ef4444);
+  }
+}
+
+// 限额设置 / 清零弹窗：key 多选列表、周期复选与执行开关。
+.apiKeyQuotaFieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.apiKeyQuotaLegend {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.apiKeyQuotaCount {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.apiKeyQuotaPickerToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.apiKeyQuotaFilter {
+  width: 180px;
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.apiKeyQuotaPicker {
+  display: grid;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  border-radius: 12px;
+  list-style: none;
+  overscroll-behavior: contain;
+}
+
+.apiKeyQuotaCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--primary-color) 6%, transparent);
+  }
+
+  input {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+}
+
+.apiKeyQuotaKeyName {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apiKeyQuotaKeyMeta {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apiKeyQuotaPeriods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.apiKeyQuotaPeriodChip {
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  border-radius: 999px;
+}
+
+// 常规 / 临时调整的模式切换：样式沿用语言切换器的分段控件。
+.apiKeyQuotaModeSwitch {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-secondary) 78%, transparent);
+}
+
+.apiKeyQuotaModeOption {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 14px;
+  line-height: 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.apiKeyQuotaModeOptionActive {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+}
+
+// 临时调整徽章：跟在用量数值后面，用较弱的强调色区分于常规限额。
+.apiKeyQuotaWindowAdjustment {
+  margin-left: 4px;
+  color: var(--primary-color);
+  font-weight: 600;
+  cursor: help;
+  // 整个徽章当作一个不可拆分的词：换行只能发生在徽章前面，不能把符号和金额拆成两行。
+  white-space: nowrap;
+}
+
+.apiKeyQuotaAdjustmentSkipped {
+  display: grid;
+  gap: 4px;
+}
+
+.apiKeyQuotaAdjustmentSkippedList {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 16px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.apiKeyQuotaAdjustmentSkippedItem {
+  list-style: disc;
+}
+
+.apiKeyPolicyStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.apiKeyPolicyHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.apiKeyPolicyKeyLabel {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apiKeyPolicyToggle {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-primary) 82%, transparent);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.apiKeyPolicyToggleLabel {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.apiKeyPolicyToggleTrack {
+  position: relative;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-color) 72%, transparent);
+  transition: background-color 0.15s ease;
+}
+
+.apiKeyPolicyToggleThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  transition: transform 0.15s ease;
+}
+
+.apiKeyPolicyToggleActive {
+  .apiKeyPolicyToggleTrack {
+    background: var(--primary-color);
+  }
+
+  .apiKeyPolicyToggleThumb {
+    transform: translateX(16px);
+  }
+}
+
+.apiKeyPolicyGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.apiKeyPolicyField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.apiKeyPolicyInput {
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.apiKeyPolicyUsageHint {
+  padding-left: 10px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.apiKeyPolicyError {
+  margin: 0;
+  color: var(--danger-color, #ef4444);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.apiKeyPolicyLogs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+}
+
+.apiKeyPolicyLogsToggle {
+  appearance: none;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-color);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+}
+
+.apiKeyLogList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+}
+
+.apiKeyLogItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-secondary) 60%, transparent);
+}
+
+.apiKeyLogHead {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.apiKeyLogMeta {
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.apiKeyCreateForm,
+.apiKeyRevealStack,
+.apiKeyConfirmStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+// 单 key 管理面板：quota / reset / 操作三个区块纵向堆叠，用上边框分隔（手机宽度下同样生效）。
+.apiKeyManageStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.apiKeyManageSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+
+  &:first-child {
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+.apiKeyManageSectionTitle {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+// quota 区块内嵌表单（面板没有外层 Modal footer，Save 按钮放在内容区里）。
+.apiKeyQuotaSectionStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.apiKeyQuotaRows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.apiKeyQuotaRow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-secondary) 48%, transparent);
+}
+
+.apiKeyQuotaRowHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.apiKeyQuotaRowWindow {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.apiKeyQuotaRowStatus {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.apiKeyQuotaRowStatusBreached {
+  color: var(--danger-color, #ef4444);
+}
+
+.apiKeyQuotaRowControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.apiKeyQuotaRowInput {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.apiKeyQuotaRowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.apiKeyQuotaRowAdjustBar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--border-color) 75%, transparent);
+
+  .apiKeyPolicyUsageHint {
+    padding-left: 0;
+    margin: 0;
+  }
+}
+
+.apiKeyQuotaRowAdjustInputRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+// flex-grow 而不是固定网格列数：1/2/3 个按钮（Save 单个、Apply+Clear 两个、三个生命周期动作）
+// 都能按内容自适应撑满整行，不会出现网格里单个按钮卡在半宽的问题。
+.apiKeyManageActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  > button {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+}
+
+.apiKeyModelStatusBar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-secondary) 64%, transparent);
+}
+
+.apiKeyModelStatusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.apiKeyModelStatusMeta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apiKeyModelReloadButton {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.apiKeyModelPickerBadge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary-color) 36%, var(--border-color));
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.apiKeyModelRuleEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 84%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-primary) 72%, transparent);
+}
+
+.apiKeyModelRuleEditorDeny {
+  border-color: color-mix(in srgb, var(--danger-color, #ef4444) 28%, var(--border-color));
+}
+
+.apiKeyModelRuleHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.apiKeyModelRuleTitleGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.apiKeyModelRuleTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.apiKeyModelKindDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary-color);
+}
+
+.apiKeyModelKindDotDeny {
+  background: var(--danger-color, #ef4444);
+}
+
+.apiKeyModelRuleDesc {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.apiKeyModelRuleCount {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.apiKeyModelChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 24px;
+  align-items: center;
+}
+
+.apiKeyModelEmptyChips {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.apiKeyModelChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--primary-color) 36%, var(--border-color));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary-color) 10%, var(--bg-primary));
+  color: var(--text-primary);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.apiKeyModelChipDeny {
+  border-color: color-mix(in srgb, var(--danger-color, #ef4444) 42%, var(--border-color));
+  background: color-mix(in srgb, var(--danger-color, #ef4444) 10%, var(--bg-primary));
+}
+
+.apiKeyModelChipLabel {
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apiKeyModelChipTag {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-color) 55%, transparent);
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.apiKeyModelChipRemove {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--border-color) 70%, transparent);
+    color: var(--text-primary);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+}
+
+.apiKeyModelCustomRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.apiKeyModelCustomInput {
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.apiKeyModelTrigger {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-secondary) 55%, transparent);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--primary-color) 50%, var(--border-color));
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.apiKeyModelTriggerChevron {
+  flex: 0 0 auto;
+  transition: transform 0.15s ease;
+}
+
+.apiKeyModelTriggerOpen .apiKeyModelTriggerChevron {
+  transform: rotate(180deg);
+}
+
+.apiKeyModelPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  border-radius: 10px;
+  background: var(--bg-primary);
+}
+
+.apiKeyModelSearchInput {
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.apiKeyModelList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.apiKeyModelOption {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.apiKeyModelOptionSelected {
+  background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+}
+
+.apiKeyModelOptionDerived {
+  opacity: 0.72;
+}
+
+.apiKeyModelCheckbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 90%, transparent);
+  border-radius: 4px;
+  background: var(--bg-primary);
+  color: var(--primary-color);
+}
+
+.apiKeyModelOptionSelected .apiKeyModelCheckbox {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: var(--bg-primary);
+}
+
+.apiKeyModelRuleEditorDeny .apiKeyModelOptionSelected .apiKeyModelCheckbox {
+  border-color: var(--danger-color, #ef4444);
+  background: var(--danger-color, #ef4444);
+  color: #fff;
+}
+
+.apiKeyModelOptionCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+
+  strong {
+    overflow: hidden;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--text-secondary);
+    font-size: 10px;
+  }
+}
+
+.apiKeyModelOptionBadge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-color) 55%, transparent);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.apiKeyModelNoMatch,
+.apiKeyModelCatalogNotice {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.apiKeyModelPanelFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--border-color) 70%, transparent);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.apiKeyModelPanelFooterActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.apiKeyModelFooterLink {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-color);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+}
+
+.apiKeyRevealStack p,
+.apiKeyConfirmStack p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.apiKeyRevealWarning {
+  color: var(--warning-color, #b45309);
+}
+
+.apiKeyRevealKeyRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.apiKeyRevealKey {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: $radius-md;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  background: color-mix(in srgb, var(--bg-primary) 82%, transparent);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+@media (max-width: 1120px) {
+  .apiKeySettingsItem {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+@include mobile {
+  .apiKeySettingsCard:global(.card) {
+    height: auto;
+    overflow: visible;
+  }
+
+  // 手机上标题与操作按钮放不下同一行：操作区换到标题下方并允许折行。
+  .apiKeySettingsCard :global(.keeper-card-title-track) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .apiKeySettingsHeaderActions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .apiKeySettingsBody {
+    max-height: var(--settings-list-scroll-height);
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .apiKeySettingsList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .apiKeySettingsItem {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    padding: 12px;
+    gap: 12px;
+  }
+
+  // apiKeySettingsForm 本身是 flex 行（非 grid），原先的 grid-template-columns 对它不生效，
+  // 别名输入框撑满 100% 宽度时会把操作按钮一起挤出卡片；改成纵向堆叠两者各占一行。
+  .apiKeySettingsForm {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  // 行内只剩 Save 一个按钮（Regenerate/Disable/Delete 移进了管理面板），不再需要网格，占满整行即可。
+  .apiKeySettingsActions {
+    display: flex;
+    overflow-x: visible;
+    padding-bottom: 0;
+
+    > button {
+      justify-content: center;
+      min-width: 0;
+    }
+  }
+
+  .apiKeyAliasField {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .apiKeyAliasInput {
+    max-width: 100%;
+  }
+
+  .apiKeyQuotaBar {
+    max-width: 100%;
+  }
+
+  // 手机卡片比桌面端 420px 还窄，直接撑满卡片宽度；徽章本身是 nowrap，装不下就整体换到下一行。
+  .apiKeyQuotaWindows {
+    max-width: 100%;
+  }
+
+  .apiKeyPolicyGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .apiKeyPolicyHeader {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .apiKeySettingsActions,
+  .apiKeySettingsSaveButton {
+    width: 100%;
+  }
+}
+
+.totpRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.totpHint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.totpFieldStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.totpQRWrap {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.totpSecretWrap {
+  margin: 4px 0;
+}
+
+.totpSecretLabel {
+  font-size: 12px;
+  opacity: 0.75;
+  margin-bottom: 4px;
+}
+
+.totpSecret {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+// —— API Key viewer 费用额度面板：固定日历窗口（项目 TZ），与顶部时间范围筛选无关 ——
+.keyQuotaSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.keyQuotaHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.keyQuotaTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.keyQuotaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.keyQuotaCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 86%, transparent);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+
+  &[data-breached='true'] {
+    border-color: var(--danger-badge-border, #fca5a5);
+  }
+}
+
+.keyQuotaCardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.keyQuotaWindowLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.keyQuotaResetHint {
+  font-size: 11px;
+  color: var(--text-tertiary, var(--text-secondary));
+}
+
+.keyQuotaValue {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.keyQuotaBarTrack {
+  height: 6px;
+  border-radius: $radius-full;
+  background: color-mix(in srgb, var(--border-color) 55%, transparent);
+  overflow: hidden;
+}
+
+.keyQuotaBarFill {
+  display: block;
+  height: 100%;
+  border-radius: $radius-full;
+  background: var(--accent-primary, #6366f1);
+}
+
+.keyQuotaBarFillBreached {
+  background: var(--danger-badge-text, #991b1b);
+}

@@ -1,7 +1,12 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { CredentialsSection, CredentialQuotaPanel, INSPECTION_RESULT_PAGE_SIZE_OPTIONS, QuotaAutoRefreshSettingsModal, QuotaInspectionModal, buildInspectionResultsPage, buildInvalidInspectionAccountFileNames, buildQuotaAutoRefreshSettings, formatInspectionCompletedAt, formatInspectionProgressPercent, formatQuotaErrorDisplay, formatQuotaRequestUsageAriaLabel, formatQuotaResetDuration, formatQuotaResetLabel, formatQuotaWindowUsageAriaLabel, inspectionIndicatorTone, invertInvalidInspectionAccountFileNames, isAutoRefreshSettingsControlDisabled, isAutoRefreshSettingsSaveDisabled, isInspectionStartDisabled, isQuotaInspectionCloseDisabled, isSelectableInspectionStatusFilter, nextInspectionResultStatusFilter, resolveQuotaAutoRefreshSettingsLoadFailure, selectAllInvalidInspectionAccountFileNames } from '../CredentialsSection'
+import { CredentialsSection } from '../CredentialsSection'
+import { CredentialQuotaPanel } from '../quota/CredentialQuotaPanel'
+import { formatQuotaErrorDisplay, formatQuotaRequestUsageAriaLabel, formatQuotaResetDuration, formatQuotaResetLabel, formatQuotaWindowUsageAriaLabel } from '../quota/quotaPresentation'
+import { QuotaInspectionModal } from '../inspection/QuotaInspectionModal'
+import { INSPECTION_RESULT_PAGE_SIZE_OPTIONS, buildInspectionResultsPage, buildInvalidInspectionAccountFileNames, formatInspectionCompletedAt, formatInspectionProgressPercent, inspectionIndicatorTone, invertInvalidInspectionAccountFileNames, isInspectionStartDisabled, isQuotaInspectionCloseDisabled, isSelectableInspectionStatusFilter, nextInspectionResultStatusFilter, selectAllInvalidInspectionAccountFileNames } from '../inspection/quotaInspectionModel'
+import { QuotaAutoRefreshSettingsForm, buildQuotaAutoRefreshSettings, isAutoRefreshSettingsControlDisabled, isAutoRefreshSettingsSaveDisabled, resolveQuotaAutoRefreshSettingsLoadFailure } from '../inspection/QuotaAutoRefreshSettingsModal'
 import { createCredentialSectionProps } from './credentialSectionFixtures'
 import type { CredentialRow, DisplayQuota } from '../credentialViewModels'
 import type { UsageQuotaInspectionResult, UsageQuotaInspectionResultStatus } from '@/lib/types'
@@ -24,8 +29,8 @@ const createRow = (overrides: RowFixture = {}): CredentialRow => ({
   ...overrides,
 } as CredentialRow)
 
-const renderSettings = (props: Partial<Parameters<typeof QuotaAutoRefreshSettingsModal>[0]> = {}) => renderToStaticMarkup(
-  createElement(QuotaAutoRefreshSettingsModal, {
+const renderSettings = (props: Partial<Parameters<typeof QuotaAutoRefreshSettingsForm>[0]> = {}) => renderToStaticMarkup(
+  createElement(QuotaAutoRefreshSettingsForm, {
     open: true, enabled: true, unit: 'hour', value: '6',
     loading: false, saving: false, loaded: true, error: '',
     onClose: () => undefined, onEnabledChange: () => undefined,
@@ -41,8 +46,8 @@ describe('CredentialsSection quota reset formatting', () => {
   })
 
   it.each([
-    ['2026-05-12T03:15:00-07:00', '05/12 18:15', '2d0h15m'],
-    ['2026-05-10T07:15:00-07:00', '05/10 22:15', '4h15m'],
+    ['2026-05-12T03:15:00-07:00', '05-12 18:15', '2d0h15m'],
+    ['2026-05-10T07:15:00-07:00', '05-10 22:15', '4h15m'],
   ])('formats reset %s in the Keeper timezone', (resetAt, label, duration) => {
     vi.setSystemTime(new Date('2026-05-10T10:00:00Z'))
     try {
@@ -133,10 +138,23 @@ describe('CredentialsSection account details and metrics', () => {
       expect(html).toContain('usage_stats.credentials_health_cache_short')
       expect(html).toContain('37.50%')
       expect(html).toContain('usage_stats.credentials_last_used')
-      expect(html).toContain('usage_stats.credentials_quota_usage_mode_label')
+      expect(html).toContain('usage_stats.credentials_quota_usage_mode_aria')
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it.each([false, true])('shows the Muse brand for a Meta credential with disabled=%s', (disabled) => {
+    const row = createRow({
+      identity: { id: 'meta-1', identity: 'meta-auth', type: 'meta', provider: 'meta', is_deleted: false, disabled },
+      displayName: 'My Meta account',
+    })
+    const html = renderToStaticMarkup(createElement(CredentialsSection, createCredentialSectionProps({ rows: [row], total: 1 })))
+
+    expect(html).toContain('data-provider-brand-icon="muse"')
+    expect(html).not.toContain('data-provider-brand-icon="meta"')
+    expect(html).toContain('My Meta account')
+    expect(html).toContain(`data-credential-status-disabled="${disabled}"`)
   })
 
   it('renders credential metrics and status controls', () => {
@@ -156,13 +174,67 @@ describe('CredentialsSection account details and metrics', () => {
 
     expect(html).toContain('data-credential-card="true"')
     expect(html).toContain('data-credential-health-variant="compact"')
-    expect(html).toContain('usage_stats.credentials_quota_usage_mode_label')
+    expect(html).toContain('usage_stats.credentials_quota_usage_mode_aria')
     expect(html).toContain('1.23K')
     expect(html).toContain('97.24%')
     expect(html).toContain('data-provider-brand-icon="codex"')
     // 凭证与 AI 供应商共用同一个开关组件，语义必须一致。
     expect(html).toContain('data-credential-status-toggle="true"')
     expect(html).toMatch(/aria-label="[^"]+Credential[^"]*"/)
+  })
+})
+
+describe('CredentialsSection subscription billing', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString()
+  // 剩 2 天的月周期：已进入紧急期，续订按钮应露出。
+  const billedRow = () => createRow({
+    displayName: 'Billed Account',
+    identity: {
+      id: '1', identity: 'auth-1', is_deleted: false, auth_type: 1, type: 'codex', siwc_bind_supported: true, siwc_bound: true, use_siwc: true, siwc_status: 'valid',
+      subscription_billing: {
+        auto_renew: false, interval: 'month', interval_count: 1,
+        current_period_start: iso(-28 * DAY), current_period_end: iso(2 * DAY),
+        remind_at: iso(-5 * DAY), urgent_at: iso(-DAY),
+        last_renewed_at: null, last_renewed_by: null,
+      },
+    },
+  })
+
+  it.each(['cards', 'list'] as const)('shows the subscription timer beside SIWC in %s view', (viewMode) => {
+    const html = renderToStaticMarkup(createElement(CredentialsSection, createCredentialSectionProps({
+      rows: [billedRow()], total: 1, viewMode, onRenewSubscription: async () => null,
+    })))
+
+    expect(html).toContain('data-subscription-tone="urgent"')
+    expect(html).toContain('data-subscription-renew=""')
+    expect(html.indexOf('data-siwc-state')).toBeLessThan(html.indexOf('data-subscription-tone'))
+  })
+
+  it.each(['cards', 'list'] as const)('keeps the page-level undo offer in %s view', (viewMode) => {
+    const row = billedRow()
+    const renewal = { expectedPeriodEnd: row.identity.subscription_billing!.current_period_end, previous: { current_period_end: iso(-DAY), anchor_day: 23, last_renewed_at: null, last_renewed_by: null } }
+    const html = renderToStaticMarkup(createElement(CredentialsSection, createCredentialSectionProps({
+      rows: [row], total: 1, viewMode, subscriptionRenewals: { [row.identity.id]: renewal }, onRenewSubscription: async () => null, onUndoSubscriptionRenewal: async () => undefined,
+    })))
+
+    // 卡片与列表读取同一份页面层撤销状态，切换视图不会丢失撤销入口。
+    expect(html).toContain('data-subscription-undo=""')
+    expect(html).not.toContain('data-subscription-renew=""')
+  })
+
+  it('omits the timer for credentials without subscription billing', () => {
+    const html = renderToStaticMarkup(createElement(CredentialsSection, createCredentialSectionProps({ rows: [createRow()], total: 1 })))
+
+    expect(html).not.toContain('data-subscription-tone')
+  })
+})
+
+describe('CredentialsSection sort options', () => {
+  it('offers subscription expiry sorting for credentials', () => {
+    const html = renderToStaticMarkup(createElement(CredentialsSection, createCredentialSectionProps({ rows: [createRow()], total: 1, sort: 'subscription_period_end' })))
+
+    expect(html).toContain('usage_stats.credentials_sort_subscription_period_end')
   })
 })
 
@@ -283,6 +355,24 @@ describe('CredentialsSection quota usage mode rendering', () => {
 
     expect(estimatedHtml).toContain('1.00M')
     expect(estimatedHtml).toContain('$2.50')
+  })
+
+  it('keeps Meta quota identical in current and estimated modes without fabricated metrics', () => {
+    const metaRow = createRow({
+      identity: { id: 'meta', identity: 'meta-auth', type: 'meta', provider: 'meta', is_deleted: false },
+      displayQuotas: [{ key: 'meta.window', label: 'Current', scope: 'meta_window', percent: 25, barPercent: 75, percentKind: 'used', status: 'ok' }],
+    })
+    const current = renderToStaticMarkup(createElement(CredentialQuotaPanel, { row: metaRow, quotaUsageMode: 'current' }))
+    const estimated = renderToStaticMarkup(createElement(CredentialQuotaPanel, { row: metaRow, quotaUsageMode: 'estimated' }))
+    expect(current).toBe(estimated)
+    expect(current).toContain('Current')
+    expect(current).toContain('75%')
+    expect(current).not.toContain('credentials_quota_window_usage_aria')
+
+    const renderState = (overrides: Partial<CredentialRow>) => renderToStaticMarkup(createElement(CredentialQuotaPanel, { row: { ...metaRow, ...overrides }, quotaUsageMode: 'current' }))
+    expect(renderState({ displayQuotas: [] })).toContain('usage_stats.credentials_quota_unavailable')
+    expect(renderState({ quotaLoading: true })).toContain('usage_stats.credentials_quota_loading')
+    expect(renderState({ quotaError: 'HTTP 401' })).toContain('401')
   })
 
   it('renders each canonical Antigravity group once above its window bars', () => {
@@ -406,7 +496,7 @@ describe('CredentialsSection quota usage mode rendering', () => {
     expect(html.match(/credentialQuotaBarTooltipRight/g)).toHaveLength(1)
   })
 
-  it('keeps the reset time visible when Codex has no token or cost usage', () => {
+  it('keeps the reset countdown available when Codex has no token or cost usage', () => {
     const noUsageRow = {
       ...row,
       displayQuotas: [{
@@ -419,7 +509,8 @@ describe('CredentialsSection quota usage mode rendering', () => {
 
     const html = renderToStaticMarkup(createElement(CredentialQuotaPanel, { row: noUsageRow, quotaUsageMode: 'current', timeZone: 'Asia/Shanghai' }))
 
-    expect(html).toContain('05/09 20:00')
+    expect(html).toContain('data-quota-reset-countdown="true"')
+    expect(html).not.toContain('05-09 20:00')
   })
 
   it('renders xai billing spend without token usage metrics', () => {
@@ -637,10 +728,10 @@ describe('CredentialsSection inspection controls', () => {
     expect(html).toMatch(/<input[^>]*type="number"[^>]*disabled=""/)
   })
 
-  it('keeps the inspection modal close behavior independent from auto refresh settings saving', () => {
-    expect(isQuotaInspectionCloseDisabled({ invalidAccountActionOpen: true, invalidAccountSubmitting: false })).toBe(true)
-    expect(isQuotaInspectionCloseDisabled({ invalidAccountActionOpen: false, invalidAccountSubmitting: true })).toBe(true)
-    expect(isQuotaInspectionCloseDisabled({ invalidAccountActionOpen: false, invalidAccountSubmitting: false })).toBe(false)
+  it('blocks inspection close while either child session is open', () => {
+    expect(isQuotaInspectionCloseDisabled({ invalidAccountActionOpen: true, settingsModalOpen: false })).toBe(true)
+    expect(isQuotaInspectionCloseDisabled({ invalidAccountActionOpen: false, settingsModalOpen: true })).toBe(true)
+    expect(isQuotaInspectionCloseDisabled({ invalidAccountActionOpen: false, settingsModalOpen: false })).toBe(false)
   })
 
   it('uses running and completed status dots for the Credentials inspection button', () => {
@@ -664,6 +755,19 @@ describe('CredentialsSection inspection results', () => {
     type: 'codex',
     status,
     refreshed_at: `2026-06-03T10:${String(index).padStart(2, '0')}:00Z`,
+  })
+
+  it('uses the Muse icon for Meta authentication-file inspection results without changing their names', () => {
+    const result = { ...makeInspectionResult(1), type: 'meta', name: 'My Meta account' }
+    const html = renderToStaticMarkup(createElement(QuotaInspectionModal, {
+      open: true,
+      status: { total: 1, cached: 1, running: false, completed: true, normal: 1, limit_reached: 0, unauthorized_401: 0, payment_required_402: 0, unauthorized_401_402: 0, other_failed: 0, unknown: 0, results: [result] },
+      loading: false, starting: false, error: '',
+      onClose: () => undefined, onStart: async () => undefined, onRefreshStatus: async () => undefined,
+    }))
+    expect(html).toContain('data-provider-brand-icon="muse"')
+    expect(html).not.toContain('data-provider-brand-icon="meta"')
+    expect(html).toContain('My Meta account')
   })
 
   it('paginates inspection results with the selectable page sizes instead of a fixed eight rows', () => {
@@ -759,7 +863,6 @@ describe('CredentialsSection Copilot quota presentation', () => {
       row,
       quotaUsageMode: 'current',
       timeZone: 'Asia/Shanghai',
-      onRefresh: () => undefined,
     }))
     expect(html).toContain('1150.9 / 20000')
     expect(html).toContain('6%')

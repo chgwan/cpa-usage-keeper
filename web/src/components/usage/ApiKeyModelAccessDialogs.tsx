@@ -12,7 +12,7 @@ import type {
 } from '@/lib/types';
 import { ApiKeyPicker } from './ApiKeyQuotaDialogs';
 import { isWildcardModelPattern, modelPatternMatches } from '@/utils/modelPattern';
-import styles from '@/pages/UsagePage.module.scss';
+import styles from './ApiKeySettingsCard.module.scss';
 
 export { isWildcardModelPattern, modelPatternMatches };
 
@@ -237,6 +237,7 @@ function ModelRulePicker({
           }}
           placeholder={t('usage_stats.api_key_model_access_custom_placeholder')}
           aria-label={t('usage_stats.api_key_model_access_custom_aria', { title })}
+          wrapperClassName={styles.apiKeyModelCustomField}
           className={`${styles.usagePillControl} ${styles.apiKeyModelCustomInput}`.trim()}
           disabled={disabled}
           data-model-access-custom-input={kind}
@@ -274,6 +275,7 @@ function ModelRulePicker({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t('usage_stats.api_key_model_access_search_placeholder')}
                 aria-label={t('usage_stats.api_key_model_access_search_placeholder')}
+                wrapperClassName={styles.apiKeyCompactField}
                 className={`${styles.usagePillControl} ${styles.apiKeyModelSearchInput}`.trim()}
                 disabled={disabled}
                 data-model-access-search={kind}

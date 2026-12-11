@@ -263,7 +263,7 @@ func TestCPAAPIKeyListRouteAttachesPolicySummaries(t *testing.T) {
 				Ratio: 0.4,
 			},
 		},
-	}})
+	}}, false)
 
 	// 展示列表与设置列表走同一套徽标附加逻辑，两个端点的行都必须携带 policy。
 	for _, path := range []string{"/api/v1/usage/api-keys", "/api/v1/usage/api-keys/settings"} {
@@ -311,7 +311,7 @@ func TestCPAAPIKeyListRouteOmitsPolicyWhenSummaryFails(t *testing.T) {
 	group := router.Group("/api/v1")
 	registerCPAAPIKeyRoutes(group, stubCPAAPIKeyListProvider{rows: []entities.CPAAPIKey{
 		{ID: 1, APIKey: "sk-alpha123456"},
-	}}, nil, &stubManagementProvider{summariesErr: errors.New("summary boom")})
+	}}, nil, &stubManagementProvider{summariesErr: errors.New("summary boom")}, false)
 
 	for _, path := range []string{"/api/v1/usage/api-keys", "/api/v1/usage/api-keys/settings"} {
 		response := httptest.NewRecorder()
@@ -549,7 +549,7 @@ func TestCPAAPIKeyListRouteIncludesBaseValueAndAdjustmentUsd(t *testing.T) {
 				{Limit: keypolicy.Limit{Type: keypolicy.LimitTypeCost, Window: keypolicy.LimitWindowWeekly, Value: 600}, Used: 40, Ratio: 40.0 / 600, Base: 100, Adjustment: &delta},
 			},
 		},
-	}})
+	}}, false)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/usage/api-keys", nil))
 	if response.Code != http.StatusOK {
@@ -595,7 +595,7 @@ func TestCPAAPIKeyListRouteOmitsAdjustmentUsdWhenNoAdjustment(t *testing.T) {
 				{Limit: keypolicy.Limit{Type: keypolicy.LimitTypeCost, Window: keypolicy.LimitWindowDaily, Value: 100}, Used: 10, Ratio: 0.1, Base: 100},
 			},
 		},
-	}})
+	}}, false)
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/usage/api-keys", nil))
 	if response.Code != http.StatusOK {

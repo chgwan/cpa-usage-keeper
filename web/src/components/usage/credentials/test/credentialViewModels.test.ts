@@ -72,6 +72,34 @@ describe('credentialViewModels', () => {
     expect(cleared.row.priorityLabel).toBe('P0')
   })
 
+  it('carries subscription billing and period token totals into the open detail', () => {
+    const billing = {
+      auto_renew: false, interval: 'month', interval_count: 1,
+      current_period_start: '2026-11-23T18:20:00+08:00', current_period_end: '2026-12-23T18:20:00+08:00',
+      remind_at: '2026-12-16T18:20:00+08:00', urgent_at: '2026-12-20T18:20:00+08:00',
+      last_renewed_at: null, last_renewed_by: null,
+    } as const
+    const selection = { kind: 'credential' as const, row: buildCredentialRows([identity({ subscription_billing: null })])[0] }
+    const renewed = updateCredentialDetailStats(selection, identity({ subscription_billing: billing, period_stats: { total_requests: 3, success_count: 3, failure_count: 0, input_tokens: 900, cache_read_tokens: 300, total_tokens: 1500 } }))
+    expect(renewed.row.identity.subscription_billing).toEqual(billing)
+    expect(renewed.row).toMatchObject({ inputTokens: 900, cacheReadTokens: 300 })
+    // 清除订阅后详情也同步清空，而不是保留旧值。
+    expect(updateCredentialDetailStats(renewed, identity({ subscription_billing: null })).row.identity.subscription_billing).toBeNull()
+  })
+
+  it('uses Muse only for Meta credential brand fields, preserving user names and raw identities', () => {
+    const meta = identity({ type: 'meta', provider: 'Meta', displayName: 'My Meta account', alias: 'My Meta account' })
+    const [credential] = buildCredentialRows([meta])
+    const [provider] = buildAiProviderCredentialRows([{ ...meta, auth_type: 2 }])
+
+    expect(credential).toMatchObject({ displayName: 'My Meta account', providerLabel: 'Muse', typeLabel: 'Muse', identity: meta })
+    expect(provider).toMatchObject({ displayName: 'My Meta account', providerLabel: 'Meta', typeLabel: 'meta' })
+    expect(buildCredentialRows([{ ...meta, displayName: 'Meta', alias: 'Meta' }])[0].displayName).toBe('Meta')
+    expect(buildCredentialRows([{ ...meta, provider: 'My Meta Team' }])[0].providerLabel).toBe('My Meta Team')
+    expect(buildCredentialRows([{ ...meta, type: 'claude', provider: 'meta' }])[0].providerLabel).toBe('meta')
+    expect(buildCredentialRows([{ ...meta, type: ' META ', provider: '' }])[0]).toMatchObject({ providerLabel: 'Muse', typeLabel: 'Muse' })
+  })
+
   it('splits usage identities by auth type while keeping deleted rows for traffic display', () => {
     const groups = splitCredentialIdentities([
       identity({ id: '1', auth_type: 1, identity: 'credential' }),
@@ -98,10 +126,10 @@ describe('credentialViewModels', () => {
       { kind: 'codex-free', labelKey: 'usage_stats.credentials_subscription_codex_free' },
       { kind: 'codex-team', labelKey: 'usage_stats.credentials_subscription_codex_team' },
       { kind: 'codex-plus', labelKey: 'usage_stats.credentials_subscription_codex_plus' },
-      { kind: 'codex-pro5x', labelKey: 'usage_stats.credentials_subscription_codex_pro_5x' },
+      { kind: 'codex-pro10x', labelKey: 'usage_stats.credentials_subscription_codex_pro_10x' },
       { kind: 'codex-pro20x', labelKey: 'usage_stats.credentials_subscription_codex_pro_20x' },
       { kind: 'codex-enterprise', labelKey: 'usage_stats.credentials_subscription_codex_enterprise' },
-      { kind: 'codex-unknown', fallbackLabel: 'ChatGPT-Pro-Monthly' },
+      undefined,
     ])
   })
 
@@ -156,8 +184,25 @@ describe('credentialViewModels', () => {
       { kind: 'antigravity-pro', labelKey: 'usage_stats.credentials_subscription_antigravity_pro' },
       { kind: 'antigravity-ultra-lite', labelKey: 'usage_stats.credentials_subscription_antigravity_ultra_lite' },
       { kind: 'antigravity-ultra', labelKey: 'usage_stats.credentials_subscription_antigravity_ultra' },
-      { kind: 'antigravity-unknown', fallbackLabel: 'Future' },
+      undefined,
     ])
+  })
+
+  it('displays only Meta windows with known percentages, without invented usage or projections', () => {
+    const meta = identity({ identity: 'meta-auth', type: 'meta', provider: 'meta' })
+    const quota = quotaResponse('meta-auth', [
+      { key: 'meta.window', label: '2h', scope: 'meta_window', usedPercent: 25, window: { seconds: 7200 } },
+      { key: 'meta.weekly', label: 'Weekly', scope: 'meta_window', usedPercent: 0 },
+    ], undefined, { provider: 'meta', plan: 'High Usage' })
+    const [row] = buildCredentialRows([meta], new Map([['meta-auth', quota]]))
+    expect(row.subscriptionBadge).toEqual({ kind: 'codex-plus', labelKey: 'usage_stats.credentials_subscription_meta_high' })
+    expect(row.displayQuotas.map(({ label, barPercent, windowUsage, windowUsageEstimate }) => ({ label, barPercent, windowUsage, windowUsageEstimate }))).toEqual([
+      { label: '2h', barPercent: 75, windowUsage: undefined, windowUsageEstimate: undefined },
+      { label: 'Weekly', barPercent: 100, windowUsage: undefined, windowUsageEstimate: undefined },
+    ])
+    expect(buildCredentialRows([meta], new Map([['meta-auth', quotaResponse('meta-auth', [
+      { key: 'meta.window', label: 'Current', scope: 'meta_window' },
+    ])]]))[0].displayQuotas).toEqual([])
   })
 
   it('prefers refreshed quota subscription over usage identity subscription', () => {

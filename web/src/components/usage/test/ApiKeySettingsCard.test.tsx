@@ -155,9 +155,14 @@ describe('ApiKeySettingsCard', () => {
     expect(html).not.toContain('Local ID');
   });
 
-  it('uses the title eye toggle state to choose masked or raw keys', () => {
+  it('uses the title eye toggle state to choose masked or raw keys and respects hideApiKeyPlaintext', () => {
     expect(getApiKeySettingsVisibleKey(apiKeys[0], false)).toBe('sk-*********123456');
     expect(getApiKeySettingsVisibleKey(apiKeys[0], true)).toBe('sk-alpha123456');
+    expect(getApiKeySettingsVisibleKey(apiKeys[0], true, true)).toBe('sk-*********123456');
+    const hidden = renderCard({ hideApiKeyPlaintext: true });
+    expect(hidden).not.toContain('Show full API keys');
+    expect(hidden).not.toContain('aria-label="Copy"');
+    expect(hidden).not.toContain('sk-alpha123456');
   });
 
   it('keeps only alias + Save inline per row; lifecycle actions moved to the per-key manage dialog', () => {

@@ -72,6 +72,7 @@ type App struct {
 	RedisProcess Runner
 	// CPAErrors 是完全独立的 best-effort errors 订阅；停止或失败不影响 Usage 与 HTTP。
 	CPAErrors Runner
+	Ranking   Runner
 	// UsageAggregation 是唯一串行调度三类派生聚合事务的后台 runner。
 	UsageAggregation Runner
 	// KeyPolicyEnforcement 周期评估 api key 限额并把 key 状态收敛到 CPA。
@@ -160,10 +161,13 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 	costReadGate := service.NewCostReadGate()
 	usageEventsLive := service.NewUsageEventsNotifier()
 
+	// 单 writer aggregation runner 维护 rollups、Identity 与限额历史持久化，并在 App.Run 时主动追平。
+	usageAggregationRunner := poller.NewUsageAggregationRunner(db)
 	cpaClient := cpa.NewClient(cfg.CPABaseURL, cfg.CPAManagementKey, cfg.RequestTimeout, cfg.TLSSkipVerify)
 	quotaService := quota.NewServiceWithOptions(db, cpaClient, quota.ServiceOptions{
 		RefreshWorkerLimit:            cfg.QuotaRefreshWorkerLimit,
 		QuotaUpstreamResponsesEnabled: cfg.QuotaUpstreamResponsesEnabled,
+		QuotaHistoryChangeNotifier:    usageAggregationRunner,
 	})
 	prepared := false
 	defer func() {
@@ -173,8 +177,6 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 			recentUsageCache.Close()
 		}
 	}()
-	// 单 writer aggregation runner 只维护 rollups/Identity，并在 App.Run 时主动追平。
-	usageAggregationRunner := poller.NewUsageAggregationRunner(db)
 	// keyMutationMutex 串行化管理服务与限额 runner 的全量列表 PUT：任何一方的 GET→PUT
 	// 序列都必须独占，否则交错执行会静默丢失对方刚写入 CPA 的 key。
 	keyMutationMutex := &sync.Mutex{}
@@ -285,7 +287,7 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 	}
 
 	ready := &App{
-		Config: &cfg,
+		Config:  &cfg,
 		// 对外保留单一 DB 入口，现有服务和后台任务不需要感知物理池。
 		DB: db,
 		// ReadDB 只负责文件 reader 的状态和关闭；内存库与 DB 相同，关闭时只处理一次。
@@ -322,6 +324,7 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 				CostReadGate:           costReadGate,
 				UsageEventsLive:        usageEventsLive,
 				UsageEventsLiveContext: lifecycleCtx,
+				UsageEventImport:       service.NewUsageEventImportService(syncService),
 				ErrorEvents:            errorEventService,
 				Quota:                  quotaService,
 				CPAAPIKeys:             cpaAPIKeyService,
@@ -329,6 +332,7 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 				CPAAPIKeyManagement: cpaAPIKeyManagementService,
 				// CPAAPIKeyModelAccess 对接 CPA 的 key-model-access 插件管理按 Key 模型权限。
 				CPAAPIKeyModelAccess: keyModelAccessService,
+				HideAPIKeyPlaintext:  cfg.HideAPIKeyPlaintext,
 				Credentials:          credentialsManagementService,
 				// 凭证与 AI 供应商共用一个 service，路由层按类型分发。
 				CredentialStatus:   credentialStatusService,
@@ -337,6 +341,7 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 				Models:             cpaClient,
 				LocalRanking:       localRankingService,
 				Status: api.StatusRouteConfig{
+					RankingEnabled:             false,
 					CPAPublicURL:               cfg.CPAPublicURL,
 					CPARequestLogAccessEnabled: cfg.CPARequestLogAccessEnabled,
 				},
@@ -350,6 +355,7 @@ func buildReadyApp(cfg config.Config, db, readDB *gorm.DB, logCloser io.Closer, 
 // appAuthConfig 让启动外壳和完整路由使用同一 BasePath、TLS 页面祖先及认证约束。
 func appAuthConfig(cfg config.Config) api.AuthConfig {
 	return api.AuthConfig{
+		RankingEnabled:       false,
 		Enabled:              cfg.AuthEnabled,
 		LoginPassword:        cfg.LoginPassword,
 		SessionTTL:           cfg.AuthSessionTTL,

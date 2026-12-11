@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { KeyOverviewQuota, KeyOverviewQuotaWindow } from '@/lib/types';
-import styles from '@/pages/UsagePage.module.scss';
+import styles from './ApiKeySettingsCard.module.scss';
 
 export interface KeyQuotaPanelProps {
   quota: KeyOverviewQuota | null;

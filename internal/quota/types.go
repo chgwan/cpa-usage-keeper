@@ -2,9 +2,11 @@ package quota
 
 import (
 	"context"
+	"time"
 
 	"cpa-usage-keeper/internal/cpa/dto/apicall"
 	"cpa-usage-keeper/internal/entities"
+	repositorydto "cpa-usage-keeper/internal/repository/dto"
 )
 
 type ManagementAPICaller interface {
@@ -23,6 +25,8 @@ type ProviderInput struct {
 type ProviderOutput struct {
 	Provider string
 	Result   any
+	// ObservedAt 记录主额度响应到达时刻，避免订阅或月账单等附带请求耗时推迟限额历史采样时间。
+	ObservedAt time.Time `json:"-"`
 }
 
 type ProviderResetOutput struct {
@@ -32,7 +36,7 @@ type ProviderResetOutput struct {
 }
 
 type ProviderResetter interface {
-	Reset(context.Context, ProviderInput) (ProviderResetOutput, error)
+	Reset(ctx context.Context, input ProviderInput, creditID *string) (ProviderResetOutput, error)
 }
 
 type ProviderResetCreditsOutput struct {
@@ -50,12 +54,7 @@ type QuotaWindow struct {
 	Seconds  *int64   `json:"seconds,omitempty"`
 }
 
-type SubscriptionInfo struct {
-	Provider string `json:"provider"`
-	Plan     string `json:"plan"`
-	TierID   string `json:"tierId,omitempty"`
-	TierName string `json:"tierName,omitempty"`
-}
+type SubscriptionInfo = repositorydto.SubscriptionInfo
 
 // QuotaUsageBreakdown 表示共享额度的使用构成，不是独立限额。
 type QuotaUsageBreakdown struct {
@@ -101,8 +100,7 @@ type AntigravityQuotaGroup struct {
 }
 
 type AntigravityQuotaPayload struct {
-	Groups           []AntigravityQuotaGroup `json:"groups,omitempty"`
-	hasSeparateArgon bool
+	Groups []AntigravityQuotaGroup `json:"groups,omitempty"`
 }
 
 type CodexUsageWindow struct {

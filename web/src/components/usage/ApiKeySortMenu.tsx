@@ -2,7 +2,7 @@ import { useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { IconArrowDown, IconArrowUp, IconChevronDown } from '@/components/ui/icons';
-import styles from '@/pages/UsagePage.module.scss';
+import styles from './ApiKeySettingsCard.module.scss';
 import { API_KEY_SORT_KEYS, type ApiKeySortKey, type ApiKeySortOrder } from './ApiKeySettingsCard';
 
 // 排序字段下拉 + 相邻方向切换按钮：字段选中后立即关闭，方向一键在顺序/倒序间切换。

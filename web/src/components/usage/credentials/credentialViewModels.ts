@@ -1,6 +1,7 @@
-import type { ClaudeResetGrantStatus, UsageCredentialHealth, UsageIdentity, UsageQuotaCheckResponse, UsageQuotaRow } from '@/lib/types'
+import type { ClaudeResetGrantStatus, UsageCredentialHealth, UsageIdentity, UsageQuotaCheckResponse, UsageQuotaRow, UsageSubscriptionBillingInput } from '@/lib/types'
 import { calculateCacheReadRate, formatCompactTokenValue } from '@/utils/usage'
 import { resolveCredentialSubscriptionBadge, type SubscriptionBadgeModel } from './credentialSubscription'
+import { credentialBrandOverride } from './credentialBrand'
 
 export const CREDENTIALS_PAGE_SIZE = 10
 export const CREDENTIAL_PAGE_SIZE_OPTIONS = [5, 10, 20, 50] as const
@@ -66,6 +67,9 @@ export interface CredentialRow {
   failureCount: number
   successRate: number | null
   totalTokens: number
+  /** 统计周期内（重置后）的输入与缓存读取 Token，详情累计统计的第二行使用。 */
+  inputTokens: number
+  cacheReadTokens: number
   cacheReadRate: number | null
   /** 最近 5h 滚动窗口内的缓存率，与终身 cacheReadRate 同公式、不同作用域。 */
   windowCacheReadRate: number | null
@@ -93,6 +97,9 @@ export interface AiProviderCredentialRow {
   failureCount: number
   successRate: number | null
   totalTokens: number
+  /** 统计周期内（重置后）的输入与缓存读取 Token，详情累计统计的第二行使用。 */
+  inputTokens: number
+  cacheReadTokens: number
   cacheReadRate: number | null
   /** 最近 5h 滚动窗口内的缓存率，与终身 cacheReadRate 同公式、不同作用域。 */
   windowCacheReadRate: number | null
@@ -109,6 +116,9 @@ export type CredentialEditChange =
   | { field: 'alias'; value: string }
   | { field: 'priority'; value: number }
   | { field: 'disabled'; value: boolean }
+  /** null 表示清除订阅信息。 */
+  /** expectedPeriodEnd 是编辑框打开时看到的到期时间（未设置为 null），用于多人同时管理时的冲突检查。 */
+  | { field: 'subscription_billing'; value: UsageSubscriptionBillingInput | null; expectedPeriodEnd?: string | null }
 
 export interface CredentialIdentityGroups {
   credentials: UsageIdentity[]
@@ -132,6 +142,25 @@ export function splitCredentialIdentities(identities: UsageIdentity[]): Credenti
     }
     return groups
   }, { credentials: [], aiProviders: [] })
+}
+
+export type CredentialSIWCState = 'not_linked' | 'not_enabled' | 'enabled' | 'invalid'
+
+export function credentialSIWCState(identity: UsageIdentity): CredentialSIWCState | null {
+  if (identity.auth_type !== 1 || identity.type.trim().toLowerCase() !== 'codex') {
+    return null
+  }
+
+  const { siwc_bound: bound, use_siwc: use, siwc_status: status } = identity
+  // 只分类明确一致的快照；invalid 可由缺失令牌引起，因此优先于 bound。
+  if (use === true && status === 'invalid') return 'invalid'
+  if (status != null && status !== 'off' && status !== 'valid' && status !== 'invalid') return null
+  if (use !== true && (status == null || status === 'off')) {
+    if (bound === false) return 'not_linked'
+    if (bound === true && use === false) return 'not_enabled'
+  }
+  if (bound === true && use === true && status === 'valid') return 'enabled'
+  return null
 }
 
 export function selectQuotaEligibleAuthIndexes(identities: UsageIdentity[]): string[] {
@@ -167,13 +196,15 @@ export function buildCredentialRows(
     const state = quotaStates.get(identity.identity)
     const displayQuotas = quota.map(toDisplayQuota).filter(isDisplayableQuota)
     const subscriptionBadge = resolveCredentialSubscriptionBadge(quotaResponse?.subscription ?? identity.subscription)
+    const brand = credentialBrandOverride(identity.type)
+    const providerLabel = credentialProviderLabel(identity)
 
     return {
       identity,
       displayName: credentialDisplayName(identity),
       maskedIdentity: identity.identity,
-      providerLabel: credentialProviderLabel(identity),
-      typeLabel: credentialTypeLabel(identity),
+      providerLabel: brand && providerLabel.toLowerCase() === identity.type.trim().toLowerCase() ? brand.name : providerLabel,
+      typeLabel: brand?.name ?? credentialTypeLabel(identity),
       authTypeLabel: credentialAuthTypeLabel(identity),
       priorityLabel: credentialPriorityLabel(identity.priority),
       subscriptionBadge,
@@ -529,6 +560,8 @@ function credentialUsageStats(identity: UsageIdentity) {
     failureCount: safeNumber(stats.failure_count),
     successRate: successRate(stats),
     totalTokens: safeNumber(stats.total_tokens),
+    inputTokens: safeNumber(stats.input_tokens),
+    cacheReadTokens: safeNumber(stats.cache_read_tokens),
     cacheReadRate: calculateCacheReadRate({ inputTokens: stats.input_tokens, cacheReadTokens: stats.cache_read_tokens }),
   }
 }
@@ -552,6 +585,7 @@ export function updateCredentialDetailStats(selection: CredentialDetailSelection
     stats_reset_at: updated.stats_reset_at,
     period_stats: updated.period_stats,
     priority: updated.priority,
+    subscription_billing: updated.subscription_billing ?? null,
     // 重置响应不带健康快照时保留旧值；详情读取返回的空窗口也必须应用。
     credential_health: updated.credential_health ?? selection.row.identity.credential_health,
   }

@@ -46,14 +46,17 @@ type QuotaProvider interface {
 }
 
 type StatusRouteConfig struct {
+	RankingEnabled             bool
 	CPAPublicURL               string
 	CPARequestLogAccessEnabled bool
 }
 
 type OptionalProviders struct {
+	Ranking                RankingProvider
 	CostReadGate           *service.CostReadGate
 	UsageEventsLive        *service.UsageEventsNotifier
 	UsageEventsLiveContext context.Context
+	UsageEventImport       *service.UsageEventImportService
 	UsageIdentity          service.UsageIdentityProvider
 	ErrorEvents            service.ErrorEventProvider
 	Quota                  QuotaProvider
@@ -62,13 +65,14 @@ type OptionalProviders struct {
 	CPAAPIKeyManagement service.CPAAPIKeyManagementProvider
 	// CPAAPIKeyModelAccess 对接 CPA 的 key-model-access 插件，提供按 Key 模型权限管理路由。
 	CPAAPIKeyModelAccess service.KeyModelAccessProvider
+	HideAPIKeyPlaintext  bool
 	Credentials          service.CredentialsManagementProvider
-	CredentialStatus    service.CredentialStatusProvider
-	CredentialPriority  service.CredentialPriorityProvider
-	RequestLogs         service.RequestLogProvider
-	Models              service.ModelsFetcher
-	LocalRanking        rankinghttpapi.LocalProvider
-	Status              StatusRouteConfig
+	CredentialStatus     service.CredentialStatusProvider
+	CredentialPriority   service.CredentialPriorityProvider
+	RequestLogs          service.RequestLogProvider
+	Models               service.ModelsFetcher
+	LocalRanking         rankinghttpapi.LocalProvider
+	Status               StatusRouteConfig
 }
 
 // newRouterEngine 为启动外壳和完整业务路由装配相同的可信代理与异常恢复设置。
@@ -93,7 +97,7 @@ func NewRouter(
 	optionalProviders ...OptionalProviders,
 ) *gin.Engine {
 	router := newRouterEngine(authConfig)
-	router.Use(requestBodyLimits())
+	router.Use(requestBodyLimits(basePath))
 
 	appGroup := router.Group(basePath)
 	registerHealthRoutes(appGroup, readyStartupStatus)
@@ -116,34 +120,40 @@ func NewRouter(
 	var costReadGate *service.CostReadGate
 	var usageEventsLive *service.UsageEventsNotifier
 	var usageEventsLiveContext context.Context
+	var usageEventImport *service.UsageEventImportService
 	var errorEventProvider service.ErrorEventProvider
 	var quotaProvider QuotaProvider
 	var cpaAPIKeyProvider service.CPAAPIKeyProvider
 	var cpaAPIKeyManagementProvider service.CPAAPIKeyManagementProvider
 	var cpaAPIKeyModelAccessProvider service.KeyModelAccessProvider
+	var hideAPIKeyPlaintext bool
 	var credentialsProvider service.CredentialsManagementProvider
 	var credentialStatusProvider service.CredentialStatusProvider
 	var credentialPriorityProvider service.CredentialPriorityProvider
 	var requestLogProvider service.RequestLogProvider
 	var modelsProvider service.ModelsFetcher
 	var localRankingProvider rankinghttpapi.LocalProvider
+	var rankingProvider RankingProvider
 	var statusConfig StatusRouteConfig
 	if len(optionalProviders) > 0 {
 		usageIdentityProvider = optionalProviders[0].UsageIdentity
 		costReadGate = optionalProviders[0].CostReadGate
 		usageEventsLive = optionalProviders[0].UsageEventsLive
 		usageEventsLiveContext = optionalProviders[0].UsageEventsLiveContext
+		usageEventImport = optionalProviders[0].UsageEventImport
 		errorEventProvider = optionalProviders[0].ErrorEvents
 		quotaProvider = optionalProviders[0].Quota
 		cpaAPIKeyProvider = optionalProviders[0].CPAAPIKeys
 		cpaAPIKeyManagementProvider = optionalProviders[0].CPAAPIKeyManagement
 		cpaAPIKeyModelAccessProvider = optionalProviders[0].CPAAPIKeyModelAccess
+		hideAPIKeyPlaintext = optionalProviders[0].HideAPIKeyPlaintext
 		credentialsProvider = optionalProviders[0].Credentials
 		credentialStatusProvider = optionalProviders[0].CredentialStatus
 		credentialPriorityProvider = optionalProviders[0].CredentialPriority
 		requestLogProvider = optionalProviders[0].RequestLogs
 		modelsProvider = optionalProviders[0].Models
 		localRankingProvider = optionalProviders[0].LocalRanking
+		rankingProvider = optionalProviders[0].Ranking
 		statusConfig = optionalProviders[0].Status
 	}
 	authHandler.setCPAAPIKeyProvider(cpaAPIKeyProvider)
@@ -155,6 +165,10 @@ func NewRouter(
 	versionProtected.Use(authHandler.roleMiddleware(auth.RoleAdmin, auth.RoleAPIKeyViewer))
 	registerVersionRoutes(versionProtected)
 
+	if statusConfig.RankingEnabled && rankingProvider != nil {
+		registerRankingRoutes(apiV1.Group("/ranking"), authHandler, rankingProvider)
+	}
+
 	adminProtected := apiV1.Group("")
 	adminProtected.Use(authHandler.adminMiddleware())
 	adminProtected.Use(costReadMiddleware(costReadGate, basePath))
@@ -162,8 +176,10 @@ func NewRouter(
 	registerUpdateRoutes(adminProtected, nil)
 	registerUsageOverviewRoute(adminProtected, usageProvider, cpaAPIKeyProvider)
 	registerUsageActivityRoute(adminProtected, usageProvider)
-	registerUsageAnalysisRoute(adminProtected, usageProvider, cpaAPIKeyProvider)
-	registerUsageEventsRoute(adminProtected, usageProvider, usageIdentityProvider, cpaAPIKeyProvider, requestLogProvider, requestLogDownloadTokens, statusConfig.CPARequestLogAccessEnabled)
+	subscriptionQuotaProvider, _ := quotaProvider.(SubscriptionQuotaAnalysisProvider)
+	registerUsageAnalysisRoute(adminProtected, usageProvider, cpaAPIKeyProvider, subscriptionQuotaProvider)
+	registerUsageEventsRoute(adminProtected, usageProvider, usageIdentityProvider, cpaAPIKeyProvider, requestLogProvider, requestLogDownloadTokens, statusConfig.CPARequestLogAccessEnabled, usageEventsLive != nil)
+	registerUsageEventImportRoute(adminProtected, usageEventImport)
 	registerUsageEventsLiveRoute(adminProtected, usageProvider, usageIdentityProvider, cpaAPIKeyProvider, usageEventsLive, costReadGate, authHandler, usageEventsLiveContext)
 	registerUsageIdentityRoutes(adminProtected, usageIdentityProvider)
 	registerErrorEventRoutes(adminProtected, errorEventProvider)
@@ -172,7 +188,7 @@ func NewRouter(
 	registerCredentialPriorityRoutes(adminProtected, credentialPriorityProvider)
 	registerAuthSessionManagementRoutes(adminProtected, authHandler)
 	registerTOTPManagementRoutes(adminProtected, authHandler)
-	registerCPAAPIKeyRoutes(adminProtected, cpaAPIKeyProvider, usageProvider, cpaAPIKeyManagementProvider)
+	registerCPAAPIKeyRoutes(adminProtected, cpaAPIKeyProvider, usageProvider, cpaAPIKeyManagementProvider, hideAPIKeyPlaintext)
 	registerCPAAPIKeyManagementRoutes(adminProtected, cpaAPIKeyManagementProvider)
 	registerCPAAPIKeyModelAccessRoutes(adminProtected, cpaAPIKeyModelAccessProvider)
 	registerPricingRoutes(adminProtected, pricingProvider)
@@ -298,6 +314,7 @@ func stripBasePath(basePath, requestPath string) (string, bool) {
 }
 
 type statusResponse struct {
+	RankingEnabled             bool   `json:"ranking_enabled"`
 	Running                    bool   `json:"running"`
 	SyncRunning                bool   `json:"sync_running"`
 	Timezone                   string `json:"timezone"`
@@ -340,6 +357,7 @@ func registerStatusRoutes(router gin.IRoutes, statusProvider StatusProvider, con
 
 func buildStatusResponse(status poller.Status, config StatusRouteConfig) statusResponse {
 	response := statusResponse{
+		RankingEnabled:             config.RankingEnabled,
 		Running:                    status.Running,
 		SyncRunning:                status.SyncRunning,
 		Timezone:                   time.Local.String(),

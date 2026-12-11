@@ -38,20 +38,13 @@ type cpaAPIKeyListResponse struct {
 }
 
 type cpaAPIKeySettingsResponse struct {
-	ID             string  `json:"id"`
-	APIKey         string  `json:"apiKey,omitempty"`
-	KeyAlias       string  `json:"keyAlias"`
-	DisplayKey     string  `json:"displayKey"`
-	Label          string  `json:"label"`
-	LastSyncedAt   *string `json:"lastSyncedAt"`
-	SourceType     string  `json:"sourceType"`
-	AccessProvider string  `json:"accessProvider"`
-	// Policy 与展示列表一致：徽标用策略摘要；管理服务不可用或汇总失败时省略。
-	Policy *cpaAPIKeyPolicySummaryResponse `json:"policy,omitempty"`
+	cpaAPIKeyResponse
+	APIKey string `json:"apiKey,omitempty"`
 }
 
 type cpaAPIKeySettingsListResponse struct {
-	Items []cpaAPIKeySettingsResponse `json:"items"`
+	Items               []cpaAPIKeySettingsResponse `json:"items"`
+	HideAPIKeyPlaintext bool                        `json:"hideApiKeyPlaintext"`
 }
 
 type cpaAPIKeyOption struct {
@@ -67,7 +60,7 @@ type updateCPAAPIKeyAliasRequest struct {
 	KeyAlias string `json:"keyAlias"`
 }
 
-func registerCPAAPIKeyRoutes(router gin.IRoutes, provider service.CPAAPIKeyProvider, usageProvider service.UsageProvider, managementProvider service.CPAAPIKeyManagementProvider) {
+func registerCPAAPIKeyRoutes(router gin.IRoutes, provider service.CPAAPIKeyProvider, usageProvider service.UsageProvider, managementProvider service.CPAAPIKeyManagementProvider, hideAPIKeyPlaintext bool) {
 	router.GET("/usage/api-keys", func(c *gin.Context) {
 		rows, err := listCPAAPIKeyRows(c, provider, managementProvider)
 		if err != nil {
@@ -77,11 +70,12 @@ func registerCPAAPIKeyRoutes(router gin.IRoutes, provider service.CPAAPIKeyProvi
 	})
 
 	router.GET("/usage/api-keys/settings", func(c *gin.Context) {
-		rows, err := listCPAAPIKeySettingsRows(c, provider, managementProvider)
+		setNoStoreHeaders(c)
+		rows, err := listCPAAPIKeySettingsRows(c, provider, managementProvider, hideAPIKeyPlaintext)
 		if err != nil {
 			return
 		}
-		c.JSON(http.StatusOK, cpaAPIKeySettingsListResponse{Items: rows})
+		c.JSON(http.StatusOK, cpaAPIKeySettingsListResponse{Items: rows, HideAPIKeyPlaintext: hideAPIKeyPlaintext})
 	})
 
 	router.GET("/usage/api-keys/options", func(c *gin.Context) {
@@ -185,7 +179,7 @@ func listCPAAPIKeyRows(c *gin.Context, provider service.CPAAPIKeyProvider, manag
 	}), nil
 }
 
-func listCPAAPIKeySettingsRows(c *gin.Context, provider service.CPAAPIKeyProvider, managementProvider service.CPAAPIKeyManagementProvider) ([]cpaAPIKeySettingsResponse, error) {
+func listCPAAPIKeySettingsRows(c *gin.Context, provider service.CPAAPIKeyProvider, managementProvider service.CPAAPIKeyManagementProvider, hideAPIKeyPlaintext bool) ([]cpaAPIKeySettingsResponse, error) {
 	if provider == nil {
 		return []cpaAPIKeySettingsResponse{}, nil
 	}
@@ -196,7 +190,7 @@ func listCPAAPIKeySettingsRows(c *gin.Context, provider service.CPAAPIKeyProvide
 	}
 	summaries := fetchCPAAPIKeyPolicySummaries(c.Request.Context(), managementProvider)
 	return attachCPAAPIKeyPolicySummaries(rows, summaries, func(row entities.CPAAPIKey, policy *cpaAPIKeyPolicySummaryResponse) cpaAPIKeySettingsResponse {
-		item := toCPAAPIKeySettingsResponse(row)
+		item := toCPAAPIKeySettingsResponse(row, hideAPIKeyPlaintext)
 		item.Policy = policy
 		return item
 	}), nil
@@ -236,27 +230,12 @@ func toCPAAPIKeyResponse(row entities.CPAAPIKey) cpaAPIKeyResponse {
 	}
 }
 
-func toCPAAPIKeySettingsResponse(row entities.CPAAPIKey) cpaAPIKeySettingsResponse {
-	label := helper.CPAAPIKeyDisplayName(row)
-	var lastSyncedAt *string
-	if row.LastSyncedAt != nil {
-		value := timeutil.FormatStorageTime(*row.LastSyncedAt)
-		lastSyncedAt = &value
+func toCPAAPIKeySettingsResponse(row entities.CPAAPIKey, hideAPIKeyPlaintext bool) cpaAPIKeySettingsResponse {
+	response := cpaAPIKeySettingsResponse{cpaAPIKeyResponse: toCPAAPIKeyResponse(row)}
+	if !hideAPIKeyPlaintext && response.SourceType == entities.CPAAPIKeySourceNative {
+		response.APIKey = row.APIKey
 	}
-	apiKey := row.APIKey
-	if row.SourceType == entities.CPAAPIKeySourcePlugin {
-		apiKey = ""
-	}
-	return cpaAPIKeySettingsResponse{
-		ID:             strconv.FormatInt(row.ID, 10),
-		APIKey:         apiKey,
-		KeyAlias:       row.KeyAlias,
-		DisplayKey:     helper.CPAAPIKeyMaskedDisplayKey(row),
-		Label:          label,
-		LastSyncedAt:   lastSyncedAt,
-		SourceType:     cpaAPIKeySourceType(row),
-		AccessProvider: row.AccessProvider,
-	}
+	return response
 }
 
 func cpaAPIKeySourceType(row entities.CPAAPIKey) string {

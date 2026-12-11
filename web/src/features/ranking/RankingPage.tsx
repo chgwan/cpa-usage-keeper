@@ -103,6 +103,7 @@ export function RankingPage(props: RankingPageProps) {
         closeDisabled={localProfileSaving}
         width={600}
         className={styles.profileModal}
+        bodyClassName={styles.profileModalBody}
         footer={(
           <>
             <Button variant="secondary" appearance="action" onClick={closeLocalProfileModal} disabled={localProfileSaving}>
@@ -129,11 +130,13 @@ export function RankingPage(props: RankingPageProps) {
                 label={t('ranking.local_profile_alias')}
                 hint={t('ranking.local_profile_alias_hint')}
                 placeholder={localProfileEntry.key_alias ? undefined : localProfileEntry.display_name}
+                wrapperClassName={styles.joinFormField}
+                className={styles.joinFormInput}
                 autoComplete="off"
                 disabled={localProfileSaving}
               />
               <div className={styles.avatarField}>
-                <span className={styles.fieldLabel}>{t('ranking.avatar')}</span>
+                <span className={styles.fieldLabel}>{t('ranking.avatar_label')}</span>
                 <AvatarPicker
                   value={localProfileAvatarID}
                   onChange={setLocalProfileAvatarID}
@@ -190,7 +193,7 @@ function AvatarPicker({ value, onChange, t, disabled = false }: {
   };
 
   return (
-    <div className={styles.avatarGrid} role="radiogroup" aria-label={t('ranking.avatar')}>
+    <div className={styles.avatarGrid} role="radiogroup" aria-label={t('ranking.avatar_label')}>
       {AVATAR_IDS.map((id) => (
         <button
           key={id}

@@ -60,6 +60,7 @@ type UsageIdentityProvider interface {
 
 type UsageIdentityServiceOptions struct {
 	OnDisplayNameChanged func(entities.UsageIdentity)
+	Now                  func() time.Time
 }
 
 // UsageIdentityStatsResetter 是管理员对本地统计基线的写入能力。
@@ -92,7 +93,11 @@ func NewUsageIdentityServiceWithRecentCache(db *gorm.DB, recentUsage *repository
 }
 
 func NewUsageIdentityServiceWithOptions(db *gorm.DB, recentUsage *repository.UsageRecentEventCache, options UsageIdentityServiceOptions) UsageIdentityProvider {
-	return &usageIdentityService{db: db, recentUsage: recentUsage, now: time.Now, onDisplayNameChanged: options.OnDisplayNameChanged}
+	now := options.Now
+	if now == nil {
+		now = time.Now
+	}
+	return &usageIdentityService{db: db, recentUsage: recentUsage, now: now, onDisplayNameChanged: options.OnDisplayNameChanged}
 }
 
 func (s *usageIdentityService) ListUsageIdentities(ctx context.Context) ([]entities.UsageIdentity, error) {
@@ -120,6 +125,11 @@ func (s *usageIdentityService) GetUsageIdentity(ctx context.Context, id int64) (
 }
 
 func (s *usageIdentityService) ListActiveUsageIdentitiesPage(ctx context.Context, request ListUsageIdentitiesRequest) (ListUsageIdentitiesResponse, error) {
+	if request.Sort == repository.UsageIdentityPageSortSubscriptionPeriodEnd {
+		if err := s.rollForwardAutoRenewSubscriptions(ctx); err != nil {
+			return ListUsageIdentitiesResponse{}, err
+		}
+	}
 	items, total, typeCounts, err := repository.ListActiveUsageIdentitiesPage(ctx, s.db, repository.ListUsageIdentitiesPageRequest{
 		AuthType:   request.AuthType,
 		ActiveOnly: request.ActiveOnly,

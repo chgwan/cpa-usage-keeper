@@ -13,7 +13,7 @@ import {
   type TOTPSetupResponse,
   type TOTPStatusResponse,
 } from '@/lib/api';
-import styles from '@/pages/UsagePage.module.scss';
+import styles from './ApiKeySettingsCard.module.scss';
 
 export function isTOTPDisableFormValid(password: string, code: string): boolean {
   return Boolean(password.trim() && code.trim());

@@ -30,6 +30,7 @@ export function RankingToolbar({ period, onPeriodChange }: RankingToolbarProps) 
           options={periodOptions}
           onChange={(value) => onPeriodChange(value as RankingPeriod)}
           className={styles.periodSelect}
+          triggerClassName={styles.periodSelectTrigger}
           ariaLabel={currentPeriodLabel}
           dropdownMinWidth={180}
           fullWidth={false}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { IconCheck, IconCopy, IconEye, IconEyeOff, IconMaximize2, IconMinimize2 } from '@/components/ui/icons';
@@ -31,7 +32,7 @@ import {
 } from './ApiKeyQuotaDialogs';
 import { ApiKeyManageDialog } from './ApiKeyManageDialog';
 import { ApiKeySortMenu } from './ApiKeySortMenu';
-import styles from '@/pages/UsagePage.module.scss';
+import styles from './ApiKeySettingsCard.module.scss';
 
 type ClipboardWriter = Pick<Clipboard, 'writeText'>;
 type CopyTextArea = {
@@ -227,8 +228,8 @@ const noopAdjustQuotas = async (): Promise<QuotaAdjustmentResult | null> => null
 const noopClearQuotaAdjustments = async (): Promise<boolean> => false;
 
 // 插件统计身份没有可展示或复制的完整 key，始终只显示脱敏值。
-export function getApiKeySettingsVisibleKey(item: CpaApiKeySettingsItem, showFullApiKeys: boolean) {
-  return item.sourceType !== 'plugin' && showFullApiKeys && item.apiKey ? item.apiKey : item.displayKey;
+export function getApiKeySettingsVisibleKey(item: CpaApiKeySettingsItem, showFullApiKeys: boolean, hideApiKeyPlaintext = false) {
+  return item.sourceType !== 'plugin' && !hideApiKeyPlaintext && showFullApiKeys && item.apiKey ? item.apiKey : item.displayKey;
 }
 
 export async function copyApiKeyToClipboard(apiKey: string | undefined, context: CopyContext = {}) {
@@ -330,6 +331,7 @@ export function ApiKeyRevealModal({ apiKey, onClose, onNotice }: ApiKeyRevealMod
 
 export interface ApiKeySettingsCardProps {
   apiKeys: CpaApiKeySettingsItem[];
+  hideApiKeyPlaintext?: boolean;
   loading?: boolean;
   savingId?: string | null;
   onSaveAlias: (id: string, keyAlias: string) => void | Promise<void>;
@@ -357,6 +359,7 @@ export interface ApiKeySettingsCardProps {
 
 export function ApiKeySettingsCard({
   apiKeys,
+  hideApiKeyPlaintext = false,
   loading = false,
   savingId = null,
   onSaveAlias,
@@ -416,9 +419,8 @@ export function ApiKeySettingsCard({
       clearTimeout(copyResetTimerRef.current);
     }
   }, []);
-
   const handleCopyApiKey = useCallback(async (item: CpaApiKeySettingsItem) => {
-    if (item.sourceType === 'plugin') return;
+    if (item.sourceType === 'plugin' || hideApiKeyPlaintext || !item.apiKey) return;
     try {
       await copyApiKeyToClipboard(item.apiKey);
       setCopiedId(item.id);
@@ -431,7 +433,7 @@ export function ApiKeySettingsCard({
       setCopiedId(null);
       onNotice?.('error', t('usage_stats.api_key_settings_copy_failed'));
     }
-  }, [onNotice, t]);
+  }, [hideApiKeyPlaintext, onNotice, t]);
 
   const handleCreateKey = useCallback(async () => {
     if (!onCreateKey) {
@@ -576,18 +578,20 @@ export function ApiKeySettingsCard({
             onChange={changeSortKey}
             onOrderToggle={toggleSortOrder}
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={`${styles.apiKeyVisibilityToggle} ${showFullApiKeys ? styles.apiKeyVisibilityToggleActive : ''}`.trim()}
-            onClick={() => setShowFullApiKeys((current) => !current)}
-            aria-label={toggleLabel}
-            aria-pressed={showFullApiKeys}
-            title={toggleLabel}
-          >
-            {showFullApiKeys ? <IconEye size={16} /> : <IconEyeOff size={16} />}
-          </Button>
+          {!hideApiKeyPlaintext && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={`${styles.apiKeyVisibilityToggle} ${showFullApiKeys ? styles.apiKeyVisibilityToggleActive : ''}`.trim()}
+              onClick={() => setShowFullApiKeys((current) => !current)}
+              aria-label={toggleLabel}
+              aria-pressed={showFullApiKeys}
+              title={toggleLabel}
+            >
+              {showFullApiKeys ? <IconEye size={16} /> : <IconEyeOff size={16} />}
+            </Button>
+          )}
         </div>
       }
       extra={
@@ -622,7 +626,7 @@ export function ApiKeySettingsCard({
               const plugin = item.sourceType === 'plugin';
               const apiKey = plugin
                 ? t('usage_stats.api_key_settings_plugin_identity', { id: item.id })
-                : getApiKeySettingsVisibleKey(item, showFullApiKeys);
+                : getApiKeySettingsVisibleKey(item, showFullApiKeys, hideApiKeyPlaintext);
               const copyLabel = copiedId === item.id ? t('usage_stats.api_key_settings_copied') : t('usage_stats.api_key_settings_copy');
               const enforcementState = item.policy?.enforcementState;
               const stateBadge = enforcementState === 'disabled_by_quota'
@@ -661,7 +665,7 @@ export function ApiKeySettingsCard({
                           <span className={styles.apiKeySettingsName} title={apiKey}>{apiKey}</span>
                         </button>
                       )}
-                      {!plugin && <button
+                      {!plugin && !hideApiKeyPlaintext && <button
                         type="button"
                         className={`${styles.apiKeySettingsCopyIconButton} ${copiedId === item.id ? styles.apiKeySettingsCopyIconButtonCopied : ''}`.trim()}
                         onClick={() => void handleCopyApiKey(item)}
@@ -758,6 +762,7 @@ export function ApiKeySettingsCard({
                         onChange={(event) => setDraftAliases((current) => ({ ...current, [item.id]: event.target.value }))}
                         placeholder={apiKey}
                         aria-label={`${t('usage_stats.api_key_settings_alias')} ${apiKey}`}
+                        wrapperClassName={styles.apiKeyCompactField}
                         className={`${styles.usagePillControl} ${styles.apiKeyAliasInput}`.trim()}
                         disabled={disabled}
                       />

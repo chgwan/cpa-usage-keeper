@@ -2,11 +2,10 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AuthSessionAPIKeySummary } from '@/lib/types';
 import { appPath, logout } from '@/lib/api';
-import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { KEY_VIEWER_PAGE_PATHS, type KeyViewerPage, type KeyViewerPath } from './navigation';
-import styles from './KeyViewerShell.module.scss';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import { DashboardToolbar } from '@/components/dashboard/DashboardToolbar';
+import { PageShell } from '@/components/dashboard/PageShell';
 
 const KEY_VIEWER_PAGE_LABEL_KEYS: Record<KeyViewerPage, string> = {
   overview: 'usage_stats.tab_overview',
@@ -14,17 +13,20 @@ const KEY_VIEWER_PAGE_LABEL_KEYS: Record<KeyViewerPage, string> = {
   analysis: 'usage_stats.tab_analysis',
 };
 
-interface KeyViewerShellProps {
-  activePage: KeyViewerPage;
+export interface KeyViewerPageProps {
   apiKey?: AuthSessionAPIKeySummary;
+  onNavigate: (path: KeyViewerPath) => void;
+  onAuthRequired?: () => void;
+}
+
+interface KeyViewerShellProps extends KeyViewerPageProps {
+  activePage: KeyViewerPage;
   loading?: boolean;
   filters?: ReactNode[];
   onRefresh: () => void;
   refreshing?: boolean;
   refreshDisabled?: boolean;
   children: ReactNode;
-  onNavigate: (path: KeyViewerPath) => void;
-  onAuthRequired?: () => void;
 }
 
 export function KeyViewerShell({
@@ -54,35 +56,24 @@ export function KeyViewerShell({
   }, [onAuthRequired]);
 
   return (
-    <div className={styles.pageShell} data-keeper-page="key-viewer">
-      <div className={styles.pageFrame}>
-        <DashboardHeader identity={identityLabel} onLogout={() => void handleLogout()} loggingOut={loggingOut} />
+    <PageShell
+      page="key-viewer"
+      mode="standalone"
+      loading={loading}
+      header={<DashboardHeader identity={identityLabel} onLogout={() => void handleLogout()} loggingOut={loggingOut} />}
+    >
+      <DashboardToolbar
+        activeId={activePage}
+        items={(Object.keys(KEY_VIEWER_PAGE_PATHS) as KeyViewerPage[])
+          .map((page) => ({ id: page, label: t(KEY_VIEWER_PAGE_LABEL_KEYS[page]), href: appPath(KEY_VIEWER_PAGE_PATHS[page]) }))}
+        onNavigate={(page) => onNavigate(KEY_VIEWER_PAGE_PATHS[page])}
+        filters={filters}
+        onRefresh={onRefresh}
+        refreshing={refreshing}
+        refreshDisabled={refreshDisabled}
+      />
 
-        <main className={styles.contentColumn}>
-          <div className={styles.container}>
-            {loading && (
-              <div className={styles.loadingOverlay} aria-busy="true">
-                <div className={styles.loadingOverlayContent}>
-                  <LoadingSpinner size={28} className={styles.loadingOverlaySpinner} />
-                  <span className={styles.loadingOverlayText}>{t('common.loading')}</span>
-                </div>
-              </div>
-            )}
-
-            <DashboardToolbar
-              activeId={activePage}
-              items={(Object.keys(KEY_VIEWER_PAGE_PATHS) as KeyViewerPage[]).map((page) => ({ id: page, label: t(KEY_VIEWER_PAGE_LABEL_KEYS[page]), href: appPath(KEY_VIEWER_PAGE_PATHS[page]) }))}
-              onNavigate={(page) => onNavigate(KEY_VIEWER_PAGE_PATHS[page])}
-              filters={filters}
-              onRefresh={onRefresh}
-              refreshing={refreshing}
-              refreshDisabled={refreshDisabled}
-            />
-
-            {children}
-          </div>
-        </main>
-      </div>
-    </div>
+      {children}
+    </PageShell>
   );
 }

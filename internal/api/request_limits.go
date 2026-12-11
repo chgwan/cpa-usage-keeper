@@ -17,8 +17,14 @@ const (
 )
 
 // requestBodyLimits 给每个请求的 body 加硬上限，未声明长度的分块请求在超出后由 MaxBytesReader 中断。
-func requestBodyLimits() gin.HandlerFunc {
+// 历史请求导入路由自带 32 MiB + 64 KiB 的 MaxBytesReader 与结构化错误映射，不套用 1 MiB 通用上限。
+func requestBodyLimits(basePath string) gin.HandlerFunc {
+	importPath := strings.TrimSuffix(basePath, "/") + "/api/v1/usage/events/import"
 	return func(c *gin.Context) {
+		if c.Request.Method == http.MethodPost && c.Request.URL.Path == importPath {
+			c.Next()
+			return
+		}
 		if c.Request.Body == nil || c.Request.Body == http.NoBody {
 			c.Next()
 			return

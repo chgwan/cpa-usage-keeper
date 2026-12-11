@@ -4,10 +4,16 @@ import { describe, expect, it } from 'vitest'
 const readSource = (url: URL) => readFileSync(url, 'utf8').replace(/\r\n/g, '\n')
 
 const usagePageStyles = readSource(new URL('../UsagePage.module.scss', import.meta.url))
-const keyOverviewPageStyles = readSource(new URL('../../features/key-viewer/KeyViewerShell.module.scss', import.meta.url))
+const pageShellStyles = readSource(new URL('../../components/dashboard/PageShell.module.scss', import.meta.url))
+const requestEventsStyles = readSource(new URL('../../components/usage/RequestEvents.module.scss', import.meta.url))
+const overviewRealtimeStyles = readSource(new URL('../../components/usage/OverviewRealtime.module.scss', import.meta.url))
+const overviewActivityStyles = readSource(new URL('../../components/usage/OverviewActivity.module.scss', import.meta.url))
+const apiKeySettingsStyles = readSource(new URL('../../components/usage/ApiKeySettingsCard.module.scss', import.meta.url))
+const sessionSettingsStyles = readSource(new URL('../../components/usage/SessionSettingsCard.module.scss', import.meta.url))
 const credentialStyles = readSource(new URL('../../components/usage/credentials/CredentialSections.module.scss', import.meta.url))
 const analysisPanelStyles = readSource(new URL('../../components/usage/analysis/AnalysisPanel.module.scss', import.meta.url))
 const timeRangeControlStyles = readSource(new URL('../../components/usage/TimeRangeControl.module.scss', import.meta.url))
+const pillSwitcherStyles = readSource(new URL('../../components/ui/PillSwitcher.module.scss', import.meta.url))
 
 const styleRuleBlock = (source: string, selector: string) => {
   const start = source.indexOf(selector)
@@ -45,32 +51,28 @@ describe('UsagePage responsive layout and accessibility', () => {
   })
 
   it('lets dashboard page frames consume the mode-specific width cap', () => {
-    for (const source of [usagePageStyles, keyOverviewPageStyles]) {
-      expect(styleRuleBlock(source, '.pageFrame')).toContain('width: min(var(--keeper-page-max-width, 1245px), 100%);')
-    }
+    expect(styleRuleBlock(pageShellStyles, '.pageFrame')).toContain('width: min(var(--keeper-page-max-width, 1245px), 100%);')
   })
 
   it('fills the available viewport consistently before the shared footer', () => {
-    for (const pageStyles of [usagePageStyles, keyOverviewPageStyles]) {
-      const shell = styleRuleBlock(pageStyles, '.pageShell')
-      const frame = styleRuleBlock(pageStyles, '.pageFrame')
-      const content = styleRuleBlock(pageStyles, '.contentColumn')
-      const container = styleRuleBlock(pageStyles, '.container')
+    const shell = styleRuleBlock(pageShellStyles, '.pageShell')
+    const frame = styleRuleBlock(pageShellStyles, '.pageFrame')
+    const content = styleRuleBlock(pageShellStyles, '.contentColumn')
+    const container = styleRuleBlock(pageShellStyles, '.container')
 
-      expect(shell).toContain('min-height: 100svh;')
-      expect(shell).toContain('display: flex;')
-      expect(shell).toContain('flex-direction: column;')
-      expect(frame).toContain('flex: 1 1 auto;')
-      expect(content).toContain('flex: 1 1 auto;')
-      expect(content).toContain('display: flex;')
-      expect(content).toContain('flex-direction: column;')
-      expect(container).toContain('flex: 1 1 auto;')
-      expect(pageStyles).toMatch(/\.container\s*>\s*:last-child\s*\{[\s\S]*?flex:\s*1 0 auto;/)
-    }
+    expect(shell).toContain('min-height: 100svh;')
+    expect(shell).toContain('display: flex;')
+    expect(shell).toContain('flex-direction: column;')
+    expect(frame).toContain('flex: 1 1 auto;')
+    expect(content).toContain('flex: 1 1 auto;')
+    expect(content).toContain('display: flex;')
+    expect(content).toContain('flex-direction: column;')
+    expect(container).toContain('flex: 1 1 auto;')
+    expect(pageShellStyles).toMatch(/\.container\s*>\s*:last-child\s*\{[\s\S]*?flex:\s*1 0 auto;/)
   })
 
   it('lets short request and credential cards reach the common bottom gutter', () => {
-    expect(usagePageStyles).toMatch(/\.requestEventsCard:global\(\.card\)\s*\{[\s\S]*?flex:\s*1 0 auto;/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsCard:global\(\.card\)\s*\{[\s\S]*?flex:\s*1 0 auto;/)
     expect(usagePageStyles).toMatch(/\.credentialsSections,\s*\n\.settingsSections\s*\{[\s\S]*?flex:\s*1 0 auto;/)
     expect(usagePageStyles).toMatch(/\.credentialsSections\s*>\s*:last-child\s*\{[\s\S]*?flex:\s*1 0 auto;/)
     expect(credentialStyles).toMatch(/\.credentialSectionCard\s*\{[\s\S]*?display:\s*flex;[\s\S]*?flex-direction:\s*column;/)
@@ -120,46 +122,46 @@ describe('UsagePage responsive layout and accessibility', () => {
   })
 
   it('keeps overview stats in a primary row and a four-card desktop grid', () => {
-    expect(styleRuleBlock(usagePageStyles, '.primaryStatsRow')).toContain('display: flex;')
-    expect(styleRuleBlock(usagePageStyles, '.secondaryStatsGrid')).toContain('grid-template-columns: repeat(4, minmax(0, 1fr));')
+    expect(styleRuleBlock(overviewActivityStyles, '.primaryStatsRow')).toContain('display: flex;')
+    expect(styleRuleBlock(overviewActivityStyles, '.secondaryStatsGrid')).toContain('grid-template-columns: repeat(4, minmax(0, 1fr));')
   })
 
   it('allows Daily Average and its primary row to grow with content', () => {
-    const row = styleRuleBlock(usagePageStyles, '.primaryStatsRow')
+    const row = styleRuleBlock(overviewActivityStyles, '.primaryStatsRow')
     expect(row).toContain('min-height: 176px;')
     expect(row).not.toMatch(/(?:^|\n)\s*height:/)
-    expect(styleRuleBlock(usagePageStyles, '.dailyAverageSlot')).toContain('display: flex;')
-    expect(styleRuleBlock(usagePageStyles, '.primaryStatSlot')).toContain('display: flex;')
-    expect(styleRuleBlock(usagePageStyles, '.statCard.dailyAverageCard {')).toContain('height: 100%;')
+    expect(styleRuleBlock(overviewActivityStyles, '.dailyAverageSlot')).toContain('display: flex;')
+    expect(styleRuleBlock(overviewActivityStyles, '.primaryStatSlot')).toContain('display: flex;')
+    expect(styleRuleBlock(overviewActivityStyles, '.statCard.dailyAverageCard {')).toContain('height: 100%;')
   })
 
   it('places the Daily Average reduced-motion override after its animation rules', () => {
-    const slotStylesIndex = usagePageStyles.indexOf('.dailyAverageSlot {', usagePageStyles.indexOf('// Stats Layout'))
-    const reducedMotionIndex = usagePageStyles.indexOf('@media (prefers-reduced-motion: reduce)', slotStylesIndex)
-    const reducedMotionStyles = usagePageStyles.slice(reducedMotionIndex)
+    const slotStylesIndex = overviewActivityStyles.indexOf('.dailyAverageSlot {', overviewActivityStyles.indexOf('// Stats Layout'))
+    const reducedMotionIndex = overviewActivityStyles.indexOf('@media (prefers-reduced-motion: reduce)', slotStylesIndex)
+    const reducedMotionStyles = overviewActivityStyles.slice(reducedMotionIndex)
 
     expect(reducedMotionIndex).toBeGreaterThan(slotStylesIndex)
     expect(reducedMotionStyles).toMatch(/\.dailyAverageSlot\s*\{[\s\S]*?transition:\s*none;[\s\S]*?transform:\s*none;/)
   })
 
   it('keeps primary overview cards stacked in one column on mobile', () => {
-    expect(usagePageStyles).toMatch(/\.primaryStatsRow\s*\{[\s\S]*?@include mobile\s*\{[\s\S]*?flex-direction:\s*column;[\s\S]*?overflow:\s*visible;/)
-    expect(usagePageStyles).toMatch(/\.dailyAverageSlot\s*\{[\s\S]*?@include mobile\s*\{[\s\S]*?flex:\s*0 0 auto;[\s\S]*?width:\s*100%;[\s\S]*?max-height:\s*0;[\s\S]*?margin-right:\s*0;[\s\S]*?margin-bottom:\s*-14px;/)
-    expect(usagePageStyles).toMatch(/\.primaryStatsRowExpanded\s*\{[\s\S]*?@include mobile\s*\{[\s\S]*?\.dailyAverageSlot\s*\{[\s\S]*?max-height:\s*220px;[\s\S]*?margin-bottom:\s*0;/)
-    expect(usagePageStyles).toMatch(/\.primaryStatSlot\s*\{[\s\S]*?@include mobile\s*\{[\s\S]*?flex:\s*0 0 auto;[\s\S]*?width:\s*100%;/)
+    expect(overviewActivityStyles).toMatch(/\.primaryStatsRow\s*\{[\s\S]*?@include mobile\s*\{[\s\S]*?flex-direction:\s*column;[\s\S]*?overflow:\s*visible;/)
+    expect(overviewActivityStyles).toMatch(/\.dailyAverageSlot\s*\{[\s\S]*?@include mobile\s*\{[\s\S]*?flex:\s*0 0 auto;[\s\S]*?width:\s*100%;[\s\S]*?max-height:\s*0;[\s\S]*?margin-right:\s*0;[\s\S]*?margin-bottom:\s*-14px;/)
+    expect(overviewActivityStyles).toMatch(/\.primaryStatsRowExpanded\s*\{[\s\S]*?@include mobile\s*\{[\s\S]*?\.dailyAverageSlot\s*\{[\s\S]*?max-height:\s*220px;[\s\S]*?margin-bottom:\s*0;/)
+    expect(overviewActivityStyles).toMatch(/\.primaryStatSlot\s*\{[\s\S]*?@include mobile\s*\{[\s\S]*?flex:\s*0 0 auto;[\s\S]*?width:\s*100%;/)
   })
 
   it('reflows Activity and realtime grids for narrow screens', () => {
-    expect(styleRuleBlock(usagePageStyles, '.recentActivityGrid')).toContain('grid-template-columns: repeat(auto-fit, minmax(min(100%, 530px), 1fr));')
-    const realtimeGrid = styleRuleBlock(usagePageStyles, '.overviewRealtimeGrid')
+    expect(styleRuleBlock(overviewActivityStyles, '.recentActivityGrid')).toContain('grid-template-columns: repeat(auto-fit, minmax(min(100%, 530px), 1fr));')
+    const realtimeGrid = styleRuleBlock(overviewRealtimeStyles, '.overviewRealtimeGrid')
     expect(realtimeGrid).toContain('grid-template-columns: repeat(2, minmax(0, 1fr));')
     expect(realtimeGrid).toMatch(/@include mobile\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/)
-    expect(styleRuleBlock(usagePageStyles, '.overviewRealtimeCardFull')).toContain('grid-column: 1 / -1;')
+    expect(styleRuleBlock(overviewRealtimeStyles, '.overviewRealtimeCardFull')).toContain('grid-column: 1 / -1;')
   })
 
   it.each(['.tokenActivityCard', ":global([data-theme='dark']) .tokenActivityCard"])(
     'keeps heatmap levels distinguishable in %s', (selector) => {
-      const rule = styleRuleBlock(usagePageStyles, selector)
+      const rule = styleRuleBlock(overviewActivityStyles, selector)
       const luminance = [1, 2, 3, 4, 5].map((level) =>
         relativeLuminance(cssHexVariable(rule, `--token-activity-level-${level}`)))
       for (let index = 1; index < luminance.length; index += 1) {
@@ -200,15 +202,15 @@ describe('UsagePage responsive layout and accessibility', () => {
   })
 
   it('lets API Key Settings content scroll inside the card instead of being clipped', () => {
-    expect(usagePageStyles).toMatch(/\.apiKeySettingsCard:global\(\.card\)\s*\{[\s\S]*?min-height:\s*auto;/)
-    expect(usagePageStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?flex:\s*0 0 auto;/)
-    expect(usagePageStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?height:\s*var\(--settings-list-scroll-height\);/)
-    expect(usagePageStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?min-height:\s*0;/)
-    expect(usagePageStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?overflow-y:\s*auto;/)
-    expect(usagePageStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?padding-right:\s*4px;/)
-    const apiKeySettingsMobileBlock = usagePageStyles.slice(
-      usagePageStyles.indexOf('@include mobile {\n  .apiKeySettingsCard:global(.card)'),
-      usagePageStyles.indexOf('.pricesList')
+    expect(apiKeySettingsStyles).toMatch(/\.apiKeySettingsCard:global\(\.card\)\s*\{[\s\S]*?min-height:\s*auto;/)
+    expect(apiKeySettingsStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?flex:\s*0 0 auto;/)
+    expect(apiKeySettingsStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?height:\s*var\(--settings-list-scroll-height\);/)
+    expect(apiKeySettingsStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?min-height:\s*0;/)
+    expect(apiKeySettingsStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?overflow-y:\s*auto;/)
+    expect(apiKeySettingsStyles).toMatch(/\.apiKeySettingsBody\s*\{[\s\S]*?padding-right:\s*4px;/)
+    const apiKeySettingsMobileBlock = apiKeySettingsStyles.slice(
+      apiKeySettingsStyles.indexOf('@include mobile {\n  .apiKeySettingsCard:global(.card)'),
+      apiKeySettingsStyles.indexOf('.totpRow')
     )
 
     expect(apiKeySettingsMobileBlock).toMatch(/\.apiKeySettingsCard:global\(\.card\)\s*\{[\s\S]*?height:\s*auto;/)
@@ -222,17 +224,17 @@ describe('UsagePage responsive layout and accessibility', () => {
 
   // fork：API Key 列表在所有宽度下都是单列，行内动作直接平铺（上游是桌面双列、平板单列）。
   it('keeps API Key settings in a single column at every width', () => {
-    expect(styleRuleBlock(usagePageStyles, '.apiKeySettingsList')).toContain('grid-template-columns: minmax(0, 1fr);')
-    expect(usagePageStyles).not.toMatch(/\.apiKeySettingsList\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/)
-    expect(styleRuleBlock(usagePageStyles, '.apiKeySettingsNameRow')).toContain('grid-template-columns: minmax(0, 1fr) auto;')
+    expect(styleRuleBlock(apiKeySettingsStyles, '.apiKeySettingsList')).toContain('grid-template-columns: minmax(0, 1fr);')
+    expect(apiKeySettingsStyles).not.toMatch(/\.apiKeySettingsList\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/)
+    expect(styleRuleBlock(apiKeySettingsStyles, '.apiKeySettingsNameRow')).toContain('grid-template-columns: minmax(0, 1fr) auto;')
   })
 
   it('keeps API Key sort controls paired, non-shrinking, and anchored inside narrow viewports', () => {
-    const sortControls = styleRuleBlock(usagePageStyles, '.apiKeySortControls')
-    const sortToggle = styleRuleBlock(usagePageStyles, '.apiKeySortToggle:global(.btn) {')
-    const visibilityToggle = styleRuleBlock(usagePageStyles, '.apiKeyVisibilityToggle:global(.btn) {')
-    const headerActions = styleRuleBlock(usagePageStyles, '.apiKeySettingsHeaderActions {')
-    const sortDropdown = styleRuleBlock(usagePageStyles, '.apiKeySortDropdown {')
+    const sortControls = styleRuleBlock(apiKeySettingsStyles, '.apiKeySortControls')
+    const sortToggle = styleRuleBlock(apiKeySettingsStyles, '.apiKeySortToggle {')
+    const visibilityToggle = styleRuleBlock(apiKeySettingsStyles, '.apiKeyVisibilityToggle {')
+    const headerActions = styleRuleBlock(apiKeySettingsStyles, '.apiKeySettingsHeaderActions {')
+    const sortDropdown = styleRuleBlock(apiKeySettingsStyles, '.apiKeySortDropdown {')
 
     expect(sortControls).toContain('display: inline-flex;')
     expect(sortControls).toContain('flex-wrap: nowrap;')
@@ -241,59 +243,57 @@ describe('UsagePage responsive layout and accessibility', () => {
     expect(sortToggle).toContain('flex-shrink: 0;')
     expect(visibilityToggle).toContain('flex-shrink: 0;')
     expect(headerActions).toContain('flex-wrap: wrap;')
-    expect(usagePageStyles).toMatch(/\.apiKeySettingsCard\s+:global\(\.keeper-card-title-track\)\s*\{[\s\S]*?flex-wrap:\s*wrap;/)
+    expect(apiKeySettingsStyles).toMatch(/\.apiKeySettingsCard\s+:global\(\.keeper-card-title-track\)\s*\{[\s\S]*?flex-wrap:\s*wrap;/)
     expect(sortDropdown).toContain('left: 0;')
     expect(sortDropdown).not.toContain('right: 0;')
     expect(sortDropdown).toContain('max-width: calc(100vw - 48px);')
   })
 
   it('keeps session alias editing within the card and visibly focusable', () => {
-    expect(styleRuleBlock(usagePageStyles, '.sessionSettingsAliasEditorEditing')).toContain('width: min(236px, 100%);')
-    expect(styleRuleBlock(usagePageStyles, '.sessionSettingsAliasEditButton,')).toMatch(/&:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--primary-color\);/)
+    expect(styleRuleBlock(sessionSettingsStyles, '.sessionSettingsAliasEditorEditing')).toContain('width: min(236px, 100%);')
+    expect(styleRuleBlock(sessionSettingsStyles, '.sessionSettingsAliasEditButton,')).toMatch(/&:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--primary-color\);/)
   })
 
   it('disables the current-session pulse for reduced motion', () => {
-    expect(usagePageStyles).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.sessionSettingsCurrentDot\s*\{[^}]*animation:\s*none;/)
+    expect(sessionSettingsStyles).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.sessionSettingsCurrentDot\s*\{[^}]*animation:\s*none;/)
   })
 
   it('lets Session Management content shrink until it needs to scroll', () => {
-    const sessionSettingsBodyBlock = usagePageStyles.slice(
-      usagePageStyles.indexOf('.sessionSettingsBody {'),
-      usagePageStyles.indexOf('.sessionSettingsList')
+    const sessionSettingsBodyBlock = sessionSettingsStyles.slice(
+      sessionSettingsStyles.indexOf('.sessionSettingsBody {'),
+      sessionSettingsStyles.indexOf('.sessionSettingsList')
     )
-    const sessionSettingsMobileBlock = usagePageStyles.slice(
-      usagePageStyles.indexOf('@include mobile {\n  .sessionSettingsCard:global(.card)'),
-      usagePageStyles.indexOf('.pricesList')
+    const sessionSettingsMobileBlock = sessionSettingsStyles.slice(
+      sessionSettingsStyles.indexOf('@include mobile {\n  .sessionSettingsCard:global(.card)')
     )
     const sessionSettingsMobileBodyBlock = sessionSettingsMobileBlock.slice(
       sessionSettingsMobileBlock.indexOf('  .sessionSettingsBody {'),
       sessionSettingsMobileBlock.indexOf('  .sessionSettingsItem {')
     )
 
-    expect(usagePageStyles).toMatch(/\.sessionSettingsCard:global\(\.card\)\s*\{[\s\S]*?min-height:\s*auto;/)
-    expect(usagePageStyles).toMatch(/\.sessionSettingsBody\s*\{[\s\S]*?flex:\s*0 0 auto;/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsCard:global\(\.card\)\s*\{[\s\S]*?min-height:\s*auto;/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsBody\s*\{[\s\S]*?flex:\s*0 0 auto;/)
     expect(sessionSettingsBodyBlock).toMatch(/\n\s{2}max-height:\s*var\(--settings-list-scroll-height\);/)
     expect(sessionSettingsBodyBlock).not.toMatch(/\n\s{2}height:\s*var\(--settings-list-scroll-height\);/)
-    expect(usagePageStyles).toMatch(/\.sessionSettingsBody\s*\{[\s\S]*?overflow-y:\s*auto;/)
-    expect(usagePageStyles).toMatch(/\.sessionSettingsBody\s*\{[\s\S]*?overflow-x:\s*hidden;/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsBody\s*\{[\s\S]*?overflow-y:\s*auto;/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsBody\s*\{[\s\S]*?overflow-x:\s*hidden;/)
     expect(sessionSettingsMobileBodyBlock).toMatch(/\n\s{4}max-height:\s*var\(--settings-list-scroll-height\);/)
     expect(sessionSettingsMobileBodyBlock).not.toMatch(/\n\s{4}height:\s*var\(--settings-list-scroll-height\);/)
   })
 
   it('uses the full Session Management row for a wrapping User-Agent and adaptive metadata', () => {
-    const clientBlock = usagePageStyles.slice(
-      usagePageStyles.indexOf('.sessionSettingsClient {'),
-      usagePageStyles.indexOf('.sessionSettingsClientLabel {'),
+    const clientBlock = sessionSettingsStyles.slice(
+      sessionSettingsStyles.indexOf('.sessionSettingsClient {'),
+      sessionSettingsStyles.indexOf('.sessionSettingsClientLabel {'),
     )
-    const sessionSettingsMobileBlock = usagePageStyles.slice(
-      usagePageStyles.indexOf('@include mobile {\n  .sessionSettingsCard:global(.card)'),
-      usagePageStyles.indexOf('.pricesList'),
+    const sessionSettingsMobileBlock = sessionSettingsStyles.slice(
+      sessionSettingsStyles.indexOf('@include mobile {\n  .sessionSettingsCard:global(.card)'),
     )
 
-    expect(usagePageStyles).toMatch(/\.sessionSettingsItem\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) auto;/)
-    expect(usagePageStyles).toMatch(/\.sessionSettingsItem\s*\{[\s\S]*?grid-template-areas:\s*'summary actions'\s*'client client'\s*'details details';/)
-    expect(usagePageStyles).toMatch(/\.sessionSettingsDetails\s*\{[\s\S]*?grid-template-columns:\s*repeat\(auto-fit, minmax\(220px, 1fr\)\);/)
-    expect(usagePageStyles).toMatch(/\.sessionSettingsDetailItem\s*\{[\s\S]*?grid-template-columns:\s*max-content minmax\(0, 1fr\);[\s\S]*?align-items:\s*baseline;/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsItem\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\) auto;/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsItem\s*\{[\s\S]*?grid-template-areas:\s*'summary actions'\s*'client client'\s*'details details';/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsDetails\s*\{[\s\S]*?grid-template-columns:\s*repeat\(auto-fit, minmax\(220px, 1fr\)\);/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsDetailItem\s*\{[\s\S]*?grid-template-columns:\s*max-content minmax\(0, 1fr\);[\s\S]*?align-items:\s*baseline;/)
     expect(clientBlock).toMatch(/white-space:\s*normal;/)
     expect(clientBlock).toMatch(/overflow-wrap:\s*anywhere;/)
     expect(clientBlock).not.toMatch(/text-overflow:\s*ellipsis;/)
@@ -302,7 +302,9 @@ describe('UsagePage responsive layout and accessibility', () => {
   })
 
   it('contains wheel scrolling at overflowing card boundaries without trapping short lists', () => {
-    expect(usagePageStyles).toMatch(/\.requestEventsTableWrapper\[data-scroll-boundary-contained='true'\],[\s\S]*?\.requestEventsLogSectionPanelInner\[data-scroll-boundary-contained='true'\],[\s\S]*?\.apiKeySettingsBody\[data-scroll-boundary-contained='true'\],[\s\S]*?\.sessionSettingsBody\[data-scroll-boundary-contained='true'\]\s*\{[\s\S]*?overscroll-behavior-y:\s*contain;/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsTableWrapper\[data-scroll-boundary-contained='true'\],[\s\S]*?\.requestEventsLogSectionPanelInner\[data-scroll-boundary-contained='true'\]\s*\{[\s\S]*?overscroll-behavior-y:\s*contain;/)
+    expect(apiKeySettingsStyles).toMatch(/\.apiKeySettingsBody\[data-scroll-boundary-contained='true'\]\s*\{[\s\S]*?overscroll-behavior-y:\s*contain;/)
+    expect(sessionSettingsStyles).toMatch(/\.sessionSettingsBody\[data-scroll-boundary-contained='true'\]\s*\{[\s\S]*?overscroll-behavior-y:\s*contain;/)
   })
 
 
@@ -317,45 +319,66 @@ describe('UsagePage responsive layout and accessibility', () => {
   })
 
   it('keeps Request Event Log headers visible while the table scrolls', () => {
-    expect(usagePageStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?height:\s*clamp\(520px,\s*68vh,\s*760px\);/)
-    expect(usagePageStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?overflow:\s*auto;/)
-    expect(usagePageStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?thead\s+th\s*\{[\s\S]*?position:\s*sticky;/)
-    expect(usagePageStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?thead\s+th\s*\{[\s\S]*?top:\s*0;/)
-    expect(usagePageStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?thead\s+th\s*\{[\s\S]*?z-index:\s*2;/)
-    expect(usagePageStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?\.table\s*\{[\s\S]*?border-collapse:\s*separate;/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?height:\s*clamp\(520px,\s*68vh,\s*760px\);/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?overflow:\s*auto;/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?thead\s+th\s*\{[\s\S]*?position:\s*sticky;/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?thead\s+th\s*\{[\s\S]*?top:\s*0;/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?thead\s+th\s*\{[\s\S]*?z-index:\s*2;/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsTableWrapper\s*\{[\s\S]*?\.table\s*\{[\s\S]*?border-collapse:\s*separate;/)
   })
 
   it('caps Request Event Log long text columns without forcing short aliases wide', () => {
     const apiKeyCellBlock = Array.from(
-      usagePageStyles.matchAll(/\.requestEventsAPIKeyCell\s*\{([^}]*)\}/g),
+      requestEventsStyles.matchAll(/\.requestEventsAPIKeyCell\s*\{([^}]*)\}/g),
       (match) => match[1],
     ).at(-1)
-    const sourceCellBlock = styleRuleBlock(usagePageStyles, '.requestEventsSourceCell {')
-    const deletedTagBlock = styleRuleBlock(usagePageStyles, '.requestEventsDeletedTag')
+    const sourceCellBlock = styleRuleBlock(requestEventsStyles, '.requestEventsSourceCell {')
+    const deletedTagBlock = styleRuleBlock(requestEventsStyles, '.requestEventsDeletedTag')
 
     expect(apiKeyCellBlock).toMatch(/max-width:\s*240px;/)
     expect(sourceCellBlock).toMatch(/max-width:\s*280px;/)
     expect(sourceCellBlock).not.toContain('min-width:')
     expect(deletedTagBlock).toContain('white-space: nowrap;')
-    expect(usagePageStyles).toMatch(/\.modelCell\s*\{[\s\S]*?min-width:\s*110px;/)
-    expect(usagePageStyles).toMatch(/\.modelCell\s*\{[\s\S]*?max-width:\s*240px;/)
+    expect(requestEventsStyles).toMatch(/\.modelCell\s*\{[\s\S]*?min-width:\s*110px;/)
+    expect(requestEventsStyles).toMatch(/\.modelCell\s*\{[\s\S]*?max-width:\s*240px;/)
   })
 
   it('keeps shared Request Event metric styles non-wrapping', () => {
-    const noWrapCellBlock = usagePageStyles.slice(
-      usagePageStyles.indexOf('.requestEventsNoWrapCell {'),
-      usagePageStyles.indexOf('.requestEventsSourceCell')
+    const noWrapCellBlock = requestEventsStyles.slice(
+      requestEventsStyles.indexOf('.requestEventsNoWrapCell {'),
+      requestEventsStyles.indexOf('.requestEventsSourceCell')
     )
 
     expect(noWrapCellBlock).toMatch(/white-space:\s*nowrap;/)
     expect(noWrapCellBlock).toMatch(/font-variant-numeric:\s*tabular-nums;/)
-    expect(usagePageStyles).toMatch(/\.requestEventsExecutorCell\s*\{[\s\S]*?white-space:\s*nowrap;/)
+    expect(requestEventsStyles).toMatch(/\.requestEventsExecutorCell\s*\{[\s\S]*?white-space:\s*nowrap;/)
   })
 
   it('disables Request Event column switch transitions for reduced motion', () => {
-    expect(usagePageStyles).toMatch(
+    expect(requestEventsStyles).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.requestEventsColumnVisibilityTrack,[\s\S]*?\.requestEventsColumnVisibilityThumb\s*\{[\s\S]*?transition:\s*none;/
     )
+  })
+
+  it('keeps Realtime toolbar actions wrapping naturally and PillSwitcher toolbars contained on narrow screens', () => {
+    expect(overviewRealtimeStyles).toMatch(
+      /@include mobile\s*\{[\s\S]*?\.overviewRealtimeToolbar\s*>\s*\.overviewRealtimeActions\s*\{[\s\S]*?width:\s*auto;/
+    )
+    const toolbar = styleRuleBlock(pillSwitcherStyles, '.toolbar')
+    const option = styleRuleBlock(pillSwitcherStyles, '.option')
+
+    expect(toolbar).toContain('max-width: 100%;')
+    expect(toolbar).toContain('overflow-x: auto;')
+    expect(toolbar).toContain('scrollbar-width: none;')
+    expect(option).toContain('flex-shrink: 0;')
+    expect(pillSwitcherStyles).toMatch(/\.option[\s\S]*?&:focus-visible\s*\{[^}]*outline-offset:\s*(?:0|1px);/)
+  })
+
+  it('keeps UsagePage and RequestEvents selects free of trigger-piercing overrides', () => {
+    expect(usagePageStyles).not.toContain('.usagePillControl')
+    expect(styleRuleBlock(usagePageStyles, '.apiKeySelectControl {')).not.toContain(':global(button)')
+    expect(requestEventsStyles).not.toMatch(/\.requestEventsSelect\s+(?:input|button)/)
+    expect(requestEventsStyles).not.toMatch(/\.requestEventsResultSelect\s+button/)
   })
 
 })

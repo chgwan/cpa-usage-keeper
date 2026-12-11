@@ -63,7 +63,7 @@ type resetHandlerStub struct {
 	entered      chan string
 }
 
-func (s *resetHandlerStub) Reset(ctx context.Context, input ProviderInput) (ProviderResetOutput, error) {
+func (s *resetHandlerStub) Reset(ctx context.Context, input ProviderInput, _ *string) (ProviderResetOutput, error) {
 	if s.entered != nil {
 		s.entered <- input.Identity.Identity
 	}
@@ -947,6 +947,30 @@ func TestInspectionStatusClassifiesLimitReachedByKnownCredentialType(t *testing.
 			}},
 			wantStatus:       "limit_reached",
 			wantLimitReached: 1,
+		},
+		{
+			name:       "meta current window exhausted",
+			identity:   entities.UsageIdentity{Identity: "meta-auth", Type: "meta", AuthType: entities.UsageIdentityAuthTypeCredential},
+			quota:      []QuotaRow{{Key: "meta.window", UsedPercent: floatPtr(100)}, {Key: "meta.weekly", UsedPercent: floatPtr(25)}},
+			wantStatus: "limit_reached", wantLimitReached: 1,
+		},
+		{
+			name:       "meta weekly window exhausted",
+			identity:   entities.UsageIdentity{Identity: "meta-auth", Type: "meta", AuthType: entities.UsageIdentityAuthTypeCredential},
+			quota:      []QuotaRow{{Key: "meta.window", UsedPercent: floatPtr(25)}, {Key: "meta.weekly", UsedPercent: floatPtr(100)}},
+			wantStatus: "limit_reached", wantLimitReached: 1,
+		},
+		{
+			name:       "meta both windows available",
+			identity:   entities.UsageIdentity{Identity: "meta-auth", Type: "meta", AuthType: entities.UsageIdentityAuthTypeCredential},
+			quota:      []QuotaRow{{Key: "meta.window", UsedPercent: floatPtr(0)}, {Key: "meta.weekly", UsedPercent: floatPtr(99.5)}},
+			wantStatus: "normal", wantNormal: 1,
+		},
+		{
+			name:       "meta missing percentages are not exhausted",
+			identity:   entities.UsageIdentity{Identity: "meta-auth", Type: "meta", AuthType: entities.UsageIdentityAuthTypeCredential},
+			quota:      []QuotaRow{{Key: "meta.window"}, {Key: "meta.weekly"}},
+			wantStatus: "normal", wantNormal: 1,
 		},
 		{
 			name:     "gemini remaining fraction",

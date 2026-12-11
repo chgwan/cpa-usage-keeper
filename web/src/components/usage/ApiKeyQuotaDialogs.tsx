@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { fetchCpaApiKeyEnforcementLogs } from '@/lib/api';
 import type { ApiKeyEnforcementLogEntry, ApiKeyLimitWindow, CpaApiKeySettingsItem } from '@/lib/types';
-import styles from '@/pages/UsagePage.module.scss';
+import styles from './ApiKeySettingsCard.module.scss';
 
 export const QUOTA_WINDOWS: readonly ApiKeyLimitWindow[] = ['daily', 'weekly', 'monthly'];
 // 后端 enforcement-logs 的 limit 上限是 200；单 key 审阅 50 条足够。
@@ -598,6 +598,7 @@ function ApiKeyQuotaFormFields({ apiKeys, hideKeyPicker = false, form }: ApiKeyQ
                   label={`${t('usage_stats.api_key_policy_limit_cost')} · ${t(`usage_stats.api_key_policy_window_${window}`)}`}
                   placeholder={t('usage_stats.api_key_quota_no_limit_placeholder')}
                   value={values[window] ?? ''}
+                  wrapperClassName={styles.apiKeyCompactField}
                   className={`${styles.usagePillControl} ${styles.apiKeyPolicyInput}`.trim()}
                   disabled={pending}
                   onChange={(event) => onValueChange(window, event.target.value)}
@@ -622,6 +623,7 @@ function ApiKeyQuotaFormFields({ apiKeys, hideKeyPicker = false, form }: ApiKeyQ
             label={t('usage_stats.api_key_quota_adjustment_amount_label')}
             placeholder="+500"
             value={adjustmentAmount}
+            wrapperClassName={styles.apiKeyCompactField}
             className={`${styles.usagePillControl} ${styles.apiKeyPolicyInput}`.trim()}
             disabled={pending}
             onChange={(event) => onAdjustmentAmountChange(event.target.value)}
@@ -911,6 +913,7 @@ export function ApiKeyQuotaSection({ item, onSubmit, onAdjust, onClearAdjustment
                         placeholder={t('usage_stats.api_key_quota_no_limit_placeholder')}
                         aria-label={`${t('usage_stats.api_key_policy_limit_cost')} · ${t(`usage_stats.api_key_policy_window_${window}`)}`}
                         value={values[window]}
+                        wrapperClassName={styles.apiKeyCompactField}
                         className={`${styles.usagePillControl} ${styles.apiKeyPolicyInput}`.trim()}
                         disabled={pending}
                         onChange={(event) => {
@@ -979,6 +982,7 @@ export function ApiKeyQuotaSection({ item, onSubmit, onAdjust, onClearAdjustment
                       placeholder="+500"
                       aria-label={t('usage_stats.api_key_quota_adjustment_amount_label')}
                       value={adjustmentAmount}
+                      wrapperClassName={styles.apiKeyAdjustAmountField}
                       className={`${styles.usagePillControl} ${styles.apiKeyPolicyInput}`.trim()}
                       disabled={pending}
                       onChange={(event) => {

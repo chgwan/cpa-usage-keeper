@@ -153,6 +153,7 @@ export function LoginPage({ loading = false, totpRequired = false, oidcEnabled =
               <Input
                 type="password"
                 autoComplete="off"
+                className={styles.input}
                 label={t('auth.api_key_label')}
                 placeholder={t('auth.api_key_placeholder')}
                 value={apiKey}
@@ -165,6 +166,7 @@ export function LoginPage({ loading = false, totpRequired = false, oidcEnabled =
                 <Input
                   type="password"
                   autoComplete="current-password"
+                  className={styles.input}
                   label={t('auth.password_label')}
                   placeholder={t('auth.password_placeholder')}
                   value={password}
@@ -178,6 +180,7 @@ export function LoginPage({ loading = false, totpRequired = false, oidcEnabled =
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={8}
+                    className={styles.input}
                     label={t('auth.totp_code_label')}
                     placeholder={t('auth.totp_code_placeholder')}
                     value={totpCode}
@@ -187,11 +190,11 @@ export function LoginPage({ loading = false, totpRequired = false, oidcEnabled =
                 )}
               </>
             )}
-            <Button type="submit" fullWidth loading={loading} disabled={!canSubmit}>
+            <Button type="submit" size="md" fullWidth loading={loading} disabled={!canSubmit}>
               {mode === 'api_key' ? t('auth.api_key_login_submit') : t('auth.login_submit')}
             </Button>
             {mode === 'admin' && oidcEnabled && onOIDCLogin && (
-              <Button type="button" variant="secondary" fullWidth loading={loading} onClick={() => void onOIDCLogin()}>
+              <Button type="button" variant="secondary" size="md" fullWidth loading={loading} onClick={() => void onOIDCLogin()}>
                 {t('auth.oidc_login_submit')}
               </Button>
             )}

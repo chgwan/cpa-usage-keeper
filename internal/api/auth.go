@@ -49,6 +49,7 @@ const (
 )
 
 type AuthConfig struct {
+	RankingEnabled       bool
 	Enabled              bool
 	LoginPassword        string
 	SessionTTL           time.Duration
@@ -93,6 +94,7 @@ type apiKeyLoginRequest struct {
 }
 
 type sessionResponse struct {
+	RankingEnabled   bool                   `json:"ranking_enabled"`
 	Authenticated    bool                   `json:"authenticated"`
 	Role             auth.Role              `json:"role,omitempty"`
 	APIKey           *sessionAPIKeyResponse `json:"api_key,omitempty"`
@@ -190,7 +192,15 @@ func (h *authHandler) apiKeyViewerMiddleware() gin.HandlerFunc {
 	return h.roleMiddleware(auth.RoleAPIKeyViewer)
 }
 
+func (h *authHandler) adminOrActiveAPIKeyViewerMiddleware() gin.HandlerFunc {
+	return h.sessionMiddleware(true, auth.RoleAdmin, auth.RoleAPIKeyViewer)
+}
+
 func (h *authHandler) roleMiddleware(allowedRoles ...auth.Role) gin.HandlerFunc {
+	return h.sessionMiddleware(false, allowedRoles...)
+}
+
+func (h *authHandler) sessionMiddleware(checkViewerKey bool, allowedRoles ...auth.Role) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if h == nil || !h.config.Enabled {
 			c.Next()
@@ -209,6 +219,12 @@ func (h *authHandler) roleMiddleware(allowedRoles ...auth.Role) gin.HandlerFunc 
 		if len(allowedRoles) > 0 && !sessionRoleAllowed(session.Role, allowedRoles) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "forbidden"})
 			return
+		}
+		if checkViewerKey && session.Role == auth.RoleAPIKeyViewer {
+			if _, ok := h.activeViewerAPIKey(c, resolved, session); !ok {
+				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authentication required"})
+				return
+			}
 		}
 		c.Set(authTokenContextKey, resolved.Token)
 		c.Set(authSessionContextKey, session)
@@ -327,13 +343,17 @@ func sessionLookupThrottled(c *gin.Context) (time.Duration, bool) {
 
 func (h *authHandler) getSession(c *gin.Context) {
 	setNoStoreHeaders(c)
-	oidcEnabled := h != nil && h.config.Enabled && h.config.OIDC != nil && !isOIDCEmbedRequest(c)
+	response := sessionResponse{
+		RankingEnabled:   h != nil && h.config.RankingEnabled,
+		OIDCLoginEnabled: h != nil && h.config.Enabled && h.config.OIDC != nil && !isOIDCEmbedRequest(c),
+	}
 	if h == nil || !h.config.Enabled {
-		c.JSON(http.StatusOK, sessionResponse{Authenticated: true, Role: auth.RoleAdmin})
+		response.Authenticated, response.Role = true, auth.RoleAdmin
+		c.JSON(http.StatusOK, response)
 		return
 	}
 	if h.sessions == nil {
-		c.JSON(http.StatusOK, sessionResponse{Authenticated: false, OIDCLoginEnabled: oidcEnabled})
+		c.JSON(http.StatusOK, response)
 		return
 	}
 
@@ -343,14 +363,13 @@ func (h *authHandler) getSession(c *gin.Context) {
 			writeTooManyRequests(c, retryAfter, "too many session lookups")
 			return
 		}
-		c.JSON(http.StatusOK, sessionResponse{Authenticated: false, OIDCLoginEnabled: oidcEnabled})
+		c.JSON(http.StatusOK, response)
 		return
 	}
-	response := sessionResponse{Authenticated: true, Role: session.Role, OIDCLoginEnabled: oidcEnabled}
 	if session.Role == auth.RoleAPIKeyViewer {
 		row, ok := h.activeViewerAPIKey(c, resolved, session)
 		if !ok {
-			c.JSON(http.StatusOK, sessionResponse{Authenticated: false, OIDCLoginEnabled: oidcEnabled})
+			c.JSON(http.StatusOK, response)
 			return
 		}
 		response.APIKey = &sessionAPIKeyResponse{
@@ -359,6 +378,7 @@ func (h *authHandler) getSession(c *gin.Context) {
 			Alias:      row.KeyAlias,
 		}
 	}
+	response.Authenticated, response.Role = true, session.Role
 	c.JSON(http.StatusOK, response)
 }
 

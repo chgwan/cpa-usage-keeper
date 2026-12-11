@@ -107,6 +107,13 @@ func TestOrderedMigrationsPreservesExecutionOrder(t *testing.T) {
 		"20261020_add_auth_session_oidc_identity",
 		"20261023_usage_event_effective_service_tier",
 		"20261028_plugin_api_key_sources",
+		"20261029_usage_identity_siwc_fields",
+		"20261123_usage_overview_six_dimensions",
+		"20261125_quota_history_persisted_stats",
+		"20261208_usage_event_cache_tier_tokens",
+		"20261208_tiered_cache_write_pricing",
+		"20261210_usage_identity_subscription_billing",
+		"20261211_subscription_quota_fields",
 	}
 	assertStringSlicesEqual(t, want, got)
 }
